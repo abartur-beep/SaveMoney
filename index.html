@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="ניהול השקעות" />
   <meta name="theme-color" content="#1e3a5f" />
-  <title>ניהול השקעות — גרסה אישית — Rev 5.6</title>
+  <title>ניהול השקעות — גרסה אישית — Rev 5.7</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -224,7 +224,7 @@
       <div>
         <div class="flex items-center gap-2.5 flex-wrap">
           <h1 class="text-xl sm:text-2xl font-bold tracking-tight">ניהול השקעות אישי</h1>
-          <span class="inline-flex items-center px-2.5 py-0.5 flat-pill text-xs font-bold bg-[#2b6cb0] text-white border border-white/20" title="גרסת האפליקציה">Rev 5.6</span>
+          <span class="inline-flex items-center px-2.5 py-0.5 flat-pill text-xs font-bold bg-[#2b6cb0] text-white border border-white/20" title="גרסת האפליקציה">Rev 5.7</span>
           <span class="inline-flex items-center gap-1.5 px-3 py-0.5 flat-pill text-xs font-semibold bg-[#162c49] text-slate-200 border border-white/15">
             <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
             <span id="storageBadgeText">שמירה מקומית מאובטחת</span>
@@ -3281,7 +3281,7 @@
     function buildBackupObject() {
       return {
         version: 3,
-        appRevision: "Rev 5.6",
+        appRevision: "Rev 5.7",
         exportedAt: new Date().toISOString(),
         funds: state.funds,
         rows: state.rows,
@@ -3326,14 +3326,15 @@
       const box = document.getElementById("backupReminder");
       if (!box) return;
       let show = false, text = "";
-      if (hasPopulatedData()) {
+      // With a linked data file the file itself is the single copy — no browser-only warning.
+      if (hasPopulatedData() && !fileOnly()) {
         const last = Number(localStorage.getItem(LAST_EXPORT_KEY)) || 0;
         const snooze = Number(localStorage.getItem(SNOOZE_KEY)) || 0;
         const age = last ? Math.floor((Date.now() - last) / DAY_MS) : null;
         if (Date.now() >= snooze && (last === 0 || age >= BACKUP_MAX_DAYS)) {
           show = true;
           text = last === 0
-            ? "טרם הורד גיבוי קובץ. הנתונים נשמרים רק בדפדפן הזה — מומלץ להוריד גיבוי."
+            ? "טרם הורד גיבוי קובץ. הנתונים נשמרים רק בדפדפן הזה — מומלץ להוריד גיבוי או לחבר קובץ נתונים (תפריט)."
             : `גיבוי הקובץ האחרון היה לפני ${age} ימים. מומלץ להוריד גיבוי חדש.`;
         }
       }
@@ -3436,6 +3437,7 @@
       const bannerText = document.getElementById("fileLinkBannerText");
       const gate = document.getElementById("fileGate");
       const name = fileHandle ? fileHandle.name : "";
+      if (typeof updateBackupReminder === "function") updateBackupReminder();
       if (unlink) unlink.classList.toggle("hidden", !fileHandle);
       if (badge) {
         badge.textContent = !fileHandle ? "שמירה מקומית בדפדפן"
@@ -3464,18 +3466,24 @@
       return perm === "granted";
     }
 
-    let lastFileMtime = 0;
+    let lastFileMtime = 0, fileSuppress = false;
+    function loadObjectFromFile(parsed) {
+      fileSuppress = true;   // applying file content must not trigger a write-back
+      try { restoreFromObject(parsed); } finally { fileSuppress = false; }
+    }
     async function writeFileNow() {
       if (!fileHandle) return;
       if (fileWriteBusy) { fileWriteAgain = true; return; }
       fileWriteBusy = true;
       clearTimeout(fileWriteTimer); fileWriteTimer = null;
       try {
+        const h = fileHandle;
         if (!(await hasWritePermission(false))) { setFileState("needs-permission"); return; }
-        const w = await fileHandle.createWritable();
+        if (!h || h !== fileHandle) return;   // unlinked while waiting
+        const w = await h.createWritable();
         await w.write(JSON.stringify(buildBackupObject(), null, 2));
         await w.close();
-        try { lastFileMtime = (await fileHandle.getFile()).lastModified; } catch (e) {}
+        try { lastFileMtime = (await h.getFile()).lastModified; } catch (e) {}
         setFileState("ok");
       } catch (e) {
         console.error("[Investment Tracker] data file write failed", e);
@@ -3489,7 +3497,7 @@
       }
     }
     function scheduleFileWrite() {
-      if (!fileHandle) return;
+      if (!fileHandle || fileSuppress) return;
       clearTimeout(fileWriteTimer);
       fileWriteTimer = setTimeout(writeFileNow, 300);
     }
@@ -3537,7 +3545,7 @@
         try {
           takeAutoSnapshot();
           const beforeSnap = cloneSnapshot();
-          restoreFromObject(parsed);
+          loadObjectFromFile(parsed);
           recordAction("טעינת נתונים מהקובץ", beforeSnap);
           lastFileMtime = mtime;
           showToast("הנתונים נטענו מקובץ הנתונים", { showUndo: true });
@@ -3563,7 +3571,7 @@
         const { parsed, fileValid } = await readDataFile();
         if (!fileValid) return;
         const beforeSnap = cloneSnapshot();
-        restoreFromObject(parsed);
+        loadObjectFromFile(parsed);
         recordAction("עדכון מהקובץ", beforeSnap);
         lastFileMtime = file.lastModified;
         showToast("הנתונים עודכנו מקובץ הנתונים (שינוי מגרסה/דפדפן אחר)");
