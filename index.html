@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="ניהול השקעות" />
   <meta name="theme-color" content="#1e3a5f" />
-  <title>ניהול השקעות — גרסה אישית — Rev 5.5</title>
+  <title>ניהול השקעות — גרסה אישית — Rev 5.6</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -224,7 +224,7 @@
       <div>
         <div class="flex items-center gap-2.5 flex-wrap">
           <h1 class="text-xl sm:text-2xl font-bold tracking-tight">ניהול השקעות אישי</h1>
-          <span class="inline-flex items-center px-2.5 py-0.5 flat-pill text-xs font-bold bg-[#2b6cb0] text-white border border-white/20" title="גרסת האפליקציה">Rev 5.5</span>
+          <span class="inline-flex items-center px-2.5 py-0.5 flat-pill text-xs font-bold bg-[#2b6cb0] text-white border border-white/20" title="גרסת האפליקציה">Rev 5.6</span>
           <span class="inline-flex items-center gap-1.5 px-3 py-0.5 flat-pill text-xs font-semibold bg-[#162c49] text-slate-200 border border-white/15">
             <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
             <span id="storageBadgeText">שמירה מקומית מאובטחת</span>
@@ -721,6 +721,18 @@
   </div>
 
   <!-- Change PIN Code Modal -->
+  <div id="fileGate" class="hidden fixed inset-0 z-[90] bg-slate-900/70 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="fileGateTitle">
+    <div class="flat-card w-full max-w-md p-6 space-y-4 bg-white">
+      <h2 id="fileGateTitle" class="text-lg font-bold text-[#1e3a5f]">קובץ הנתונים מחובר — נדרש אישור</h2>
+      <p id="fileGateText" class="text-sm text-slate-600"></p>
+      <p class="text-xs text-slate-500">כל הנתונים נשמרים רק בקובץ. עד לאישור האפליקציה לא תציג ולא תשנה נתונים, כדי שלא תידרס גרסה ישנה.</p>
+      <div class="flex flex-col sm:flex-row gap-2 sm:justify-end">
+        <button id="btnFileGateSkip" type="button" class="px-4 py-2 flat-pill text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">המשך בלי הקובץ (ניתוק)</button>
+        <button id="btnFileGateGrant" type="button" class="px-4 py-2 flat-pill text-sm font-semibold bg-[#1e3a5f] hover:bg-[#2b6cb0] text-white transition">אשר גישה וטען מהקובץ</button>
+      </div>
+    </div>
+  </div>
+
   <div id="autoBackupModal" class="modal-backdrop hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
     <div class="flat-card w-full max-w-md p-5 space-y-3 bg-white">
       <div class="flex items-center justify-between">
@@ -979,7 +991,7 @@
       // Decide what to do when a linked data file is (re)connected.
       // Returns "load" (file -> app) or "write" (app -> file).
       function fileSyncDecision(o) {
-        if (!o.fileValid) return "write";
+        if (!o.fileValid) return o.fileEmpty ? "write" : "none";
         if (!o.fileHasData) return "write";
         if (!o.localHasData) return "load";
         const fileTs = Number(o.fileExportedAt) || 0;
@@ -1002,6 +1014,10 @@
     const LOCAL_MTIME_KEY = "investments_local_mtime_v1";
     const FS_DB = "investments_fs_v1", FS_STORE = "handles", FS_KEY = "main";
     let fileHandle = null, fileWriteTimer = null, fileWriteBusy = false, fileWriteAgain = false, fileState = "none";
+
+    // True while a linked data file is the single place the data lives (browser storage is not used for data).
+    function fileOnly() { return !!fileHandle && fileState === "ok"; }
+    const DATA_KEY_RE = /^friend_savings_(tracker|funds|tracks|goal|agents)_v1$/;
 
     // Full-Screen PIN Lock Logic (Default 4-Digit Code: 0000)
     const DEFAULT_APP_PIN_CODE = "0000";
@@ -1163,10 +1179,15 @@
     // Reliable local persistence: verify each write and never silently swallow errors.
     let lastStorageErrorToastAt = 0;
     function writeLocalStorage(key, value, label = "נתונים") {
+      const isData = DATA_KEY_RE.test(key);
+      if (isData && fileOnly()) {
+        noteLocalChange(false);   // data goes to the linked file only
+        return true;
+      }
       try {
         localStorage.setItem(key, value);
         if (localStorage.getItem(key) !== value) throw new Error("Storage read-back verification failed");
-        if (typeof noteLocalChange === "function" && /^friend_savings_(tracker|funds|tracks|goal|agents)_v1$/.test(key)) noteLocalChange();
+        if (isData && typeof noteLocalChange === "function") noteLocalChange(true);
         return true;
       } catch (err) {
         console.error(`[Investment Tracker] Failed to save ${label} (${key})`, err);
@@ -2559,7 +2580,7 @@
             [AGENTS_STORAGE_KEY, JSON.stringify(agents)]
           ];
           const oldValues = writes.map(([key]) => [key, localStorage.getItem(key)]);
-          try {
+          if (!fileOnly()) try {
             writes.forEach(([key, value]) => {
               localStorage.setItem(key, value);
               if (localStorage.getItem(key) !== value) throw new Error("Storage verification failed");
@@ -2581,7 +2602,7 @@
           state.tracks = tracks;
           state.goalAmount = goalAmount;
           state.agents = agents;
-          noteLocalChange();
+          noteLocalChange(!fileOnly());
           if (goalInput) goalInput.value = formatCommaInt(state.goalAmount);
           renderAgents();
           initQuickEntryTarget(true);
@@ -3260,7 +3281,7 @@
     function buildBackupObject() {
       return {
         version: 3,
-        appRevision: "Rev 5.5",
+        appRevision: "Rev 5.6",
         exportedAt: new Date().toISOString(),
         funds: state.funds,
         rows: state.rows,
@@ -3269,8 +3290,8 @@
         agents: state.agents
       };
     }
-    function noteLocalChange() {
-      try { localStorage.setItem(LOCAL_MTIME_KEY, String(Date.now())); } catch (e) {}
+    function noteLocalChange(bumpMtime) {
+      if (bumpMtime) { try { localStorage.setItem(LOCAL_MTIME_KEY, String(Date.now())); } catch (e) {} }
       if (typeof scheduleFileWrite === "function") scheduleFileWrite();
     }
 
@@ -3284,7 +3305,7 @@
       } catch (e) { return []; }
     }
     function takeAutoSnapshot() {
-      if (!hasPopulatedData()) return;
+      if (!hasPopulatedData() || fileOnly()) return;
       const d = new Date();
       const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
       const list = readAutoBackups().filter(x => x.day !== day);
@@ -3389,23 +3410,49 @@
       } finally { db.close(); }
     }
 
+    let fileGateActive = false;
+    function flushToLocalStorage() {
+      // Leaving file-only mode: make sure the browser copy is complete.
+      try {
+        localStorage.setItem(FUNDS_STORAGE_KEY, JSON.stringify(state.funds));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.rows));
+        localStorage.setItem(TRACKS_STORAGE_KEY, JSON.stringify(state.tracks));
+        localStorage.setItem(GOAL_STORAGE_KEY, String(state.goalAmount));
+        localStorage.setItem(AGENTS_STORAGE_KEY, JSON.stringify(state.agents));
+        localStorage.setItem(LOCAL_MTIME_KEY, String(Date.now()));
+      } catch (e) { console.error("[Investment Tracker] flush to browser storage failed", e); }
+    }
+    function setFileState(next) {
+      const wasOnly = fileOnly();
+      fileState = next;
+      if (wasOnly && !fileOnly()) flushToLocalStorage();
+      renderFileState();
+    }
+
     function renderFileState() {
       const badge = document.getElementById("storageBadgeText");
       const unlink = document.getElementById("btnUnlinkDataFile");
       const banner = document.getElementById("fileLinkBanner");
       const bannerText = document.getElementById("fileLinkBannerText");
+      const gate = document.getElementById("fileGate");
       const name = fileHandle ? fileHandle.name : "";
       if (unlink) unlink.classList.toggle("hidden", !fileHandle);
       if (badge) {
         badge.textContent = !fileHandle ? "שמירה מקומית בדפדפן"
-          : fileState === "ok" ? `נשמר גם בקובץ: ${name}`
+          : fileState === "ok" ? `נשמר רק בקובץ: ${name}`
           : fileState === "needs-permission" ? `קובץ מחובר: ${name} (נדרש אישור)`
-          : `שגיאה בשמירה לקובץ: ${name}`;
+          : `שגיאה בשמירה לקובץ: ${name} — נשמר זמנית בדפדפן`;
+      }
+      if (gate) {
+        gate.classList.toggle("hidden", !fileGateActive);
+        const gt = document.getElementById("fileGateText");
+        if (gt && fileGateActive) gt.textContent = `הדפדפן דורש אישור מחדש לגישה לקובץ "${name}". לחץ כדי לאשר ולטעון את הנתונים העדכניים ממנו.`;
+        if (fileGateActive) setTimeout(() => { const b = document.getElementById("btnFileGateGrant"); if (b) b.focus(); }, 30);
       }
       if (banner) {
-        const show = !!fileHandle && fileState === "needs-permission";
+        const show = !!fileHandle && fileState === "needs-permission" && !fileGateActive;
         banner.classList.toggle("hidden", !show);
-        if (bannerText && show) bannerText.textContent = `הדפדפן ביקש אישור מחדש לגישה לקובץ הנתונים "${name}". עד לאישור, השינויים נשמרים רק בדפדפן.`;
+        if (bannerText && show) bannerText.textContent = `נדרש אישור גישה לקובץ הנתונים "${name}". עד לאישור, השינויים נשמרים זמנית בדפדפן בלבד.`;
       }
     }
 
@@ -3417,19 +3464,24 @@
       return perm === "granted";
     }
 
+    let lastFileMtime = 0;
     async function writeFileNow() {
       if (!fileHandle) return;
       if (fileWriteBusy) { fileWriteAgain = true; return; }
       fileWriteBusy = true;
+      clearTimeout(fileWriteTimer); fileWriteTimer = null;
       try {
-        if (!(await hasWritePermission(false))) { fileState = "needs-permission"; return; }
+        if (!(await hasWritePermission(false))) { setFileState("needs-permission"); return; }
         const w = await fileHandle.createWritable();
         await w.write(JSON.stringify(buildBackupObject(), null, 2));
         await w.close();
-        fileState = "ok";
+        try { lastFileMtime = (await fileHandle.getFile()).lastModified; } catch (e) {}
+        setFileState("ok");
       } catch (e) {
         console.error("[Investment Tracker] data file write failed", e);
-        fileState = "error";
+        const wasOnly = fileOnly();
+        setFileState("error");
+        if (wasOnly) showToast("שמירה לקובץ נכשלה — הנתונים נשמרו זמנית בדפדפן. בדוק את הקובץ/Dropbox.", { duration: 7000 });
       } finally {
         fileWriteBusy = false;
         renderFileState();
@@ -3439,31 +3491,47 @@
     function scheduleFileWrite() {
       if (!fileHandle) return;
       clearTimeout(fileWriteTimer);
-      fileWriteTimer = setTimeout(writeFileNow, 800);
+      fileWriteTimer = setTimeout(writeFileNow, 300);
     }
 
     function dataFileHasData(parsed) {
       return Array.isArray(parsed && parsed.rows) && parsed.rows.some(r => r && r.values && Object.values(r.values).some(Core.isNum));
     }
 
-    // Connects the app with the file content. askUser = the user just linked the file.
-    async function syncWithFile(askUser) {
-      if (!(await hasWritePermission(askUser))) { fileState = "needs-permission"; renderFileState(); return; }
-      let parsed = null, fileValid = false;
+    async function readDataFile() {
+      let parsed = null, fileValid = false, fileEmpty = false, mtime = 0;
       try {
-        const text = await (await fileHandle.getFile()).text();
-        if (text.trim()) { parsed = JSON.parse(text); fileValid = !!parsed && typeof parsed === "object" && Array.isArray(parsed.rows); }
+        const file = await fileHandle.getFile();
+        mtime = file.lastModified;
+        const text = await file.text();
+        if (!text.trim()) fileEmpty = true;
+        else { parsed = JSON.parse(text); fileValid = !!parsed && typeof parsed === "object" && Array.isArray(parsed.rows); }
       } catch (e) { fileValid = false; }
+      return { parsed, fileValid, fileEmpty, mtime };
+    }
+
+    // Connects the app with the file content.
+    // opts.userLinked: the user just picked the file (may be asked which side wins)
+    // opts.forceLoad: startup gate — the file always wins when it has data
+    async function syncWithFile(userLinked, opts = {}) {
+      if (!(await hasWritePermission(userLinked || opts.forceLoad))) { setFileState("needs-permission"); return; }
+      const { parsed, fileValid, fileEmpty, mtime } = await readDataFile();
       const fileHasData = fileValid && dataFileHasData(parsed);
       const localHasData = hasPopulatedData();
       let decision = Core.fileSyncDecision({
-        fileValid, fileHasData, localHasData,
+        fileValid, fileEmpty, fileHasData, localHasData,
         fileExportedAt: fileValid ? Date.parse(parsed.exportedAt) : 0,
         localMtime: Number(localStorage.getItem(LOCAL_MTIME_KEY)) || 0
       });
-      if (askUser && fileHasData && localHasData) {
+      if (opts.forceLoad && fileHasData) decision = "load";
+      if (userLinked && fileHasData && localHasData && !opts.forceLoad) {
         const when = parsed.exportedAt ? new Date(parsed.exportedAt).toLocaleString("he-IL") : "לא ידוע";
-        decision = confirm(`בקובץ יש נתונים (עודכן: ${when}) ויש גם נתונים בדפדפן.\n\nאישור = לטעון את הנתונים מהקובץ (הנתונים בדפדפן יוחלפו, נשמר גיבוי אוטומטי)\nביטול = לדרוס את הקובץ בנתונים מהדפדפן`) ? "load" : "write";
+        decision = confirm(`בקובץ יש נתונים (עודכן: ${when}) ויש גם נתונים בדפדפן.\n\nאישור = לטעון את הנתונים מהקובץ (הנתונים בדפדפן יוחלפו)\nביטול = לדרוס את הקובץ בנתונים מהדפדפן`) ? "load" : "write";
+      }
+      if (decision === "none") {
+        setFileState("error");
+        showToast("קובץ הנתונים אינו תקין (JSON פגום) — לא נדרס. תקן את הקובץ או בחר קובץ אחר.", { duration: 8000 });
+        return;
       }
       if (decision === "load") {
         try {
@@ -3471,18 +3539,42 @@
           const beforeSnap = cloneSnapshot();
           restoreFromObject(parsed);
           recordAction("טעינת נתונים מהקובץ", beforeSnap);
+          lastFileMtime = mtime;
           showToast("הנתונים נטענו מקובץ הנתונים", { showUndo: true });
         } catch (e) {
           console.error("[Investment Tracker] load from data file failed", e);
           showToast("הקובץ אינו תקין — הנתונים בדפדפן לא שונו");
-          fileState = "error"; renderFileState();
+          setFileState("error");
           return;
         }
       }
-      fileState = "ok";
-      await writeFileNow();
+      fileGateActive = false;
+      setFileState("ok");
+      if (decision === "write") await writeFileNow();
       renderFileState();
     }
+
+    // Another browser/version may have updated the file while this tab was in the background.
+    async function refreshFromFileIfNewer() {
+      if (!fileOnly() || fileWriteBusy || fileWriteTimer) return;
+      try {
+        const file = await fileHandle.getFile();
+        if (file.lastModified <= lastFileMtime + 50) return;
+        const { parsed, fileValid } = await readDataFile();
+        if (!fileValid) return;
+        const beforeSnap = cloneSnapshot();
+        restoreFromObject(parsed);
+        recordAction("עדכון מהקובץ", beforeSnap);
+        lastFileMtime = file.lastModified;
+        showToast("הנתונים עודכנו מקובץ הנתונים (שינוי מגרסה/דפדפן אחר)");
+      } catch (e) { console.error("[Investment Tracker] refresh from file failed", e); }
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") { if (fileWriteTimer) writeFileNow(); }
+      else refreshFromFileIfNewer();
+    });
+    window.addEventListener("focus", () => { refreshFromFileIfNewer(); });
+    window.addEventListener("pagehide", () => { if (fileWriteTimer) writeFileNow(); });
 
     async function setHandle(h) {
       fileHandle = h;
@@ -3495,7 +3587,7 @@
         const [h] = await window.showOpenFilePicker({ types: JSON_PICKER_TYPES, multiple: false });
         await setHandle(h);
         await syncWithFile(true);
-        showToast(`מחובר לקובץ: ${h.name}`);
+        if (fileOnly()) showToast(`מחובר לקובץ: ${h.name} — כל הנתונים נשמרים בו בלבד`);
       } catch (e) { if (e && e.name !== "AbortError") { console.error(e); showToast("חיבור הקובץ נכשל"); } }
     });
     document.getElementById("btnCreateDataFile").addEventListener("click", async () => {
@@ -3503,18 +3595,27 @@
       try {
         const h = await window.showSaveFilePicker({ suggestedName: "savings_data.json", types: JSON_PICKER_TYPES });
         await setHandle(h);
-        fileState = "ok";
+        setFileState("ok");
         await writeFileNow();
         showToast(`נוצר קובץ נתונים: ${h.name}`);
       } catch (e) { if (e && e.name !== "AbortError") { console.error(e); showToast("יצירת הקובץ נכשלה"); } }
     });
-    document.getElementById("btnUnlinkDataFile").addEventListener("click", async () => {
-      fileHandle = null; fileState = "none";
+    async function unlinkDataFile() {
+      if (fileOnly()) flushToLocalStorage();
+      fileHandle = null; fileGateActive = false; fileState = "none";
       try { await idbOp("readwrite", st => st.delete(FS_KEY)); } catch (e) {}
       renderFileState();
-      showToast("קובץ הנתונים נותק (הקובץ עצמו לא נמחק)");
+    }
+    document.getElementById("btnUnlinkDataFile").addEventListener("click", async () => {
+      await unlinkDataFile();
+      showToast("קובץ הנתונים נותק (הקובץ עצמו לא נמחק). הנתונים נשמרים כעת בדפדפן.");
     });
-    document.getElementById("btnFileLinkGrant").addEventListener("click", () => { syncWithFile(true).catch(console.error); });
+    document.getElementById("btnFileLinkGrant").addEventListener("click", () => { syncWithFile(true, { forceLoad: true }).catch(console.error); });
+    document.getElementById("btnFileGateGrant").addEventListener("click", () => { syncWithFile(true, { forceLoad: true }).catch(console.error); });
+    document.getElementById("btnFileGateSkip").addEventListener("click", async () => {
+      await unlinkDataFile();
+      showToast("הקובץ נותק. מוצגים נתוני הדפדפן — ייתכן שהם אינם עדכניים.", { duration: 6000 });
+    });
 
     (async function initDataFile() {
       renderFileState();
@@ -3523,8 +3624,8 @@
         const h = await idbOp("readonly", st => st.get(FS_KEY));
         if (!h) return;
         fileHandle = h;
-        if (await hasWritePermission(false)) await syncWithFile(false);
-        else { fileState = "needs-permission"; renderFileState(); }
+        if (await hasWritePermission(false)) await syncWithFile(false, { forceLoad: true });
+        else { fileGateActive = true; setFileState("needs-permission"); }
       } catch (e) { console.error("[Investment Tracker] data file init failed", e); }
     })();
 
