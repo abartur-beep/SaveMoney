@@ -570,7 +570,7 @@
             </label>
             <button id="btnToggleSort" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 flat-pill text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition">
               <i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i>
-              <span id="sortOrderText">מיון: מהישן לחדש</span>
+              <span id="sortOrderText">מיון: מהחדש לישן</span>
             </button>
           </div>
         </div>
@@ -1274,7 +1274,7 @@
       chartMode: "mom",
       chartRange: "all",
       monthlyYearFilter: "all",
-      monthlySortOrder: "asc",
+      monthlySortOrder: (function () { try { return localStorage.getItem("investments_sort_order_v1") === "asc" ? "asc" : "desc"; } catch (e) { return "desc"; } })(),
       hideEmptyFuture: true,
       qeSelectedYear: null,
       qeSelectedMonth: null,
@@ -2392,6 +2392,7 @@
 
     document.getElementById("btnToggleSort").addEventListener("click", () => {
       state.monthlySortOrder = state.monthlySortOrder === "desc" ? "asc" : "desc";
+      try { localStorage.setItem("investments_sort_order_v1", state.monthlySortOrder); } catch (e) {}
       renderMonthlyTable(computeMetrics());
     });
 
