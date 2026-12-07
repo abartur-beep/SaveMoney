@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="ניהול השקעות" />
   <meta name="theme-color" content="#1e3a5f" />
-  <title>ניהול השקעות — גרסה אישית — Rev 5.4</title>
+  <title>ניהול השקעות — גרסה אישית — Rev 5.5</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -162,7 +162,7 @@
         background-color: #ffffff !important;
         color: #0f172a !important;
       }
-      header button, nav, #resetModal, #calendarModal, #manageFundsModal, #changePinModal, #autoBackupModal, #backupReminder, #toast, #btnAddMonth, #btnOpenManageFunds, #btnAddAgent, #quickEntryCard, #monthlyControlsBar, #pinLockOverlay {
+      header button, nav, #resetModal, #calendarModal, #manageFundsModal, #changePinModal, #autoBackupModal, #backupReminder, #fileLinkBanner, #toast, #btnAddMonth, #btnOpenManageFunds, #btnAddAgent, #quickEntryCard, #monthlyControlsBar, #pinLockOverlay {
         display: none !important;
       }
       header {
@@ -224,10 +224,10 @@
       <div>
         <div class="flex items-center gap-2.5 flex-wrap">
           <h1 class="text-xl sm:text-2xl font-bold tracking-tight">ניהול השקעות אישי</h1>
-          <span class="inline-flex items-center px-2.5 py-0.5 flat-pill text-xs font-bold bg-[#2b6cb0] text-white border border-white/20" title="גרסת האפליקציה">Rev 5.4</span>
+          <span class="inline-flex items-center px-2.5 py-0.5 flat-pill text-xs font-bold bg-[#2b6cb0] text-white border border-white/20" title="גרסת האפליקציה">Rev 5.5</span>
           <span class="inline-flex items-center gap-1.5 px-3 py-0.5 flat-pill text-xs font-semibold bg-[#162c49] text-slate-200 border border-white/15">
             <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-            <span>שמירה מקומית מאובטחת</span>
+            <span id="storageBadgeText">שמירה מקומית מאובטחת</span>
           </span>
         </div>
         <p class="text-sm text-slate-200 mt-0.5">מעקב חודשי, חישוב רווח והפסד אוטומטי ודשבורד אינטראקטיבי</p>
@@ -273,6 +273,18 @@
           <button id="btnBackupJson" type="button" class="w-full px-3.5 py-2.5 rounded-2xl text-right text-sm font-semibold hover:bg-slate-100 flex items-center gap-2.5 transition">
             <i data-lucide="save" class="w-4 h-4 text-[#2b6cb0] shrink-0"></i>
             <span>שמור גיבוי (JSON)</span>
+          </button>
+          <button id="btnLinkDataFile" type="button" class="w-full px-3.5 py-2.5 rounded-2xl text-right text-sm font-semibold hover:bg-slate-100 flex items-center gap-2.5 transition">
+            <i data-lucide="link" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+            <span>חבר קובץ נתונים קיים</span>
+          </button>
+          <button id="btnCreateDataFile" type="button" class="w-full px-3.5 py-2.5 rounded-2xl text-right text-sm font-semibold hover:bg-slate-100 flex items-center gap-2.5 transition">
+            <i data-lucide="file-plus" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+            <span>צור קובץ נתונים חדש</span>
+          </button>
+          <button id="btnUnlinkDataFile" type="button" class="hidden w-full px-3.5 py-2.5 rounded-2xl text-right text-sm font-semibold hover:bg-slate-100 flex items-center gap-2.5 transition">
+            <i data-lucide="unlink" class="w-4 h-4 text-red-500 shrink-0"></i>
+            <span>נתק קובץ נתונים</span>
           </button>
           <button id="btnAutoBackups" type="button" class="w-full px-3.5 py-2.5 rounded-2xl text-right text-sm font-semibold hover:bg-slate-100 flex items-center gap-2.5 transition">
             <i data-lucide="history" class="w-4 h-4 text-emerald-600 shrink-0"></i>
@@ -337,6 +349,11 @@
         <div class="text-xs text-slate-500 mt-1">מתחילת המעקב</div>
       </div>
     </section>
+
+    <div id="fileLinkBanner" class="hidden flat-card px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-sky-300 bg-sky-50" role="status">
+      <span id="fileLinkBannerText" class="text-sm font-semibold text-sky-900"></span>
+      <button id="btnFileLinkGrant" type="button" class="px-3.5 py-1.5 flat-pill text-xs font-semibold bg-[#1e3a5f] text-white hover:bg-[#2b6cb0] transition shrink-0">אשר גישה לקובץ</button>
+    </div>
 
     <div id="backupReminder" class="hidden flat-card px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-amber-300 bg-amber-50" role="status">
       <span id="backupReminderText" class="text-sm font-semibold text-amber-900"></span>
@@ -959,7 +976,18 @@
       }
 
 
-      return { fundSummary, isAutoLockMonth, HEB, FUND_TYPES, isNum, safeUrl, parseCommaInt, sanitizeFund, normalizeRow, computeMetrics, forecastGoal, validateBackup, monthKey };
+      // Decide what to do when a linked data file is (re)connected.
+      // Returns "load" (file -> app) or "write" (app -> file).
+      function fileSyncDecision(o) {
+        if (!o.fileValid) return "write";
+        if (!o.fileHasData) return "write";
+        if (!o.localHasData) return "load";
+        const fileTs = Number(o.fileExportedAt) || 0;
+        const localTs = Number(o.localMtime) || 0;
+        return fileTs > localTs + 2000 ? "load" : "write";
+      }
+
+      return { fileSyncDecision, fundSummary, isAutoLockMonth, HEB, FUND_TYPES, isNum, safeUrl, parseCommaInt, sanitizeFund, normalizeRow, computeMetrics, forecastGoal, validateBackup, monthKey };
     })();
 
   </script>
@@ -970,6 +998,10 @@
     const BACKUP_MAX_DAYS = 30;
     const DAY_MS = 86400000;
     let autoSnapTimer = null;
+
+    const LOCAL_MTIME_KEY = "investments_local_mtime_v1";
+    const FS_DB = "investments_fs_v1", FS_STORE = "handles", FS_KEY = "main";
+    let fileHandle = null, fileWriteTimer = null, fileWriteBusy = false, fileWriteAgain = false, fileState = "none";
 
     // Full-Screen PIN Lock Logic (Default 4-Digit Code: 0000)
     const DEFAULT_APP_PIN_CODE = "0000";
@@ -1134,6 +1166,7 @@
       try {
         localStorage.setItem(key, value);
         if (localStorage.getItem(key) !== value) throw new Error("Storage read-back verification failed");
+        if (typeof noteLocalChange === "function" && /^friend_savings_(tracker|funds|tracks|goal|agents)_v1$/.test(key)) noteLocalChange();
         return true;
       } catch (err) {
         console.error(`[Investment Tracker] Failed to save ${label} (${key})`, err);
@@ -2484,16 +2517,7 @@
 
     const btnBackupJson = document.getElementById("btnBackupJson");
     if (btnBackupJson) btnBackupJson.addEventListener("click", () => {
-      const backup = {
-        version: 3,
-        appRevision: "Rev 5.4",
-        exportedAt: new Date().toISOString(),
-        funds: state.funds,
-        rows: state.rows,
-        tracks: state.tracks,
-        goalAmount: state.goalAmount,
-        agents: state.agents
-      };
+      const backup = buildBackupObject();
       try { localStorage.setItem(LAST_EXPORT_KEY, String(Date.now())); } catch (e) {}
       setTimeout(updateBackupReminder, 0);
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
@@ -2557,6 +2581,7 @@
           state.tracks = tracks;
           state.goalAmount = goalAmount;
           state.agents = agents;
+          noteLocalChange();
           if (goalInput) goalInput.value = formatCommaInt(state.goalAmount);
           renderAgents();
           initQuickEntryTarget(true);
@@ -3232,6 +3257,23 @@
 
     // ===== Auto-backup snapshots, backup reminder, cross-tab sync =====
 
+    function buildBackupObject() {
+      return {
+        version: 3,
+        appRevision: "Rev 5.5",
+        exportedAt: new Date().toISOString(),
+        funds: state.funds,
+        rows: state.rows,
+        tracks: state.tracks,
+        goalAmount: state.goalAmount,
+        agents: state.agents
+      };
+    }
+    function noteLocalChange() {
+      try { localStorage.setItem(LOCAL_MTIME_KEY, String(Date.now())); } catch (e) {}
+      if (typeof scheduleFileWrite === "function") scheduleFileWrite();
+    }
+
     function hasPopulatedData() {
       return state.rows.some(r => r.values && Object.values(r.values).some(Core.isNum));
     }
@@ -3318,6 +3360,173 @@
       autoBackupModal.classList.remove("hidden");
     });
     document.getElementById("btnCloseAutoBackups").addEventListener("click", () => autoBackupModal.classList.add("hidden"));
+
+
+    // ===== Linked data file (File System Access API: Edge / Chrome) =====
+    // The file survives new app versions, other file names and cleared browser data.
+    const JSON_PICKER_TYPES = [{ description: "JSON", accept: { "application/json": [".json"] } }];
+
+    function fsSupported() {
+      return typeof window.showOpenFilePicker === "function" && typeof window.showSaveFilePicker === "function" && !!window.indexedDB;
+    }
+    function idbOpen() {
+      return new Promise((res, rej) => {
+        const r = indexedDB.open(FS_DB, 1);
+        r.onupgradeneeded = () => r.result.createObjectStore(FS_STORE);
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+    }
+    async function idbOp(mode, fn) {
+      const db = await idbOpen();
+      try {
+        return await new Promise((res, rej) => {
+          const tx = db.transaction(FS_STORE, mode);
+          const req = fn(tx.objectStore(FS_STORE));
+          tx.oncomplete = () => res(req ? req.result : undefined);
+          tx.onerror = () => rej(tx.error);
+        });
+      } finally { db.close(); }
+    }
+
+    function renderFileState() {
+      const badge = document.getElementById("storageBadgeText");
+      const unlink = document.getElementById("btnUnlinkDataFile");
+      const banner = document.getElementById("fileLinkBanner");
+      const bannerText = document.getElementById("fileLinkBannerText");
+      const name = fileHandle ? fileHandle.name : "";
+      if (unlink) unlink.classList.toggle("hidden", !fileHandle);
+      if (badge) {
+        badge.textContent = !fileHandle ? "שמירה מקומית בדפדפן"
+          : fileState === "ok" ? `נשמר גם בקובץ: ${name}`
+          : fileState === "needs-permission" ? `קובץ מחובר: ${name} (נדרש אישור)`
+          : `שגיאה בשמירה לקובץ: ${name}`;
+      }
+      if (banner) {
+        const show = !!fileHandle && fileState === "needs-permission";
+        banner.classList.toggle("hidden", !show);
+        if (bannerText && show) bannerText.textContent = `הדפדפן ביקש אישור מחדש לגישה לקובץ הנתונים "${name}". עד לאישור, השינויים נשמרים רק בדפדפן.`;
+      }
+    }
+
+    async function hasWritePermission(ask) {
+      if (!fileHandle) return false;
+      const opts = { mode: "readwrite" };
+      let perm = await fileHandle.queryPermission(opts);
+      if (perm !== "granted" && ask) perm = await fileHandle.requestPermission(opts);
+      return perm === "granted";
+    }
+
+    async function writeFileNow() {
+      if (!fileHandle) return;
+      if (fileWriteBusy) { fileWriteAgain = true; return; }
+      fileWriteBusy = true;
+      try {
+        if (!(await hasWritePermission(false))) { fileState = "needs-permission"; return; }
+        const w = await fileHandle.createWritable();
+        await w.write(JSON.stringify(buildBackupObject(), null, 2));
+        await w.close();
+        fileState = "ok";
+      } catch (e) {
+        console.error("[Investment Tracker] data file write failed", e);
+        fileState = "error";
+      } finally {
+        fileWriteBusy = false;
+        renderFileState();
+        if (fileWriteAgain) { fileWriteAgain = false; writeFileNow(); }
+      }
+    }
+    function scheduleFileWrite() {
+      if (!fileHandle) return;
+      clearTimeout(fileWriteTimer);
+      fileWriteTimer = setTimeout(writeFileNow, 800);
+    }
+
+    function dataFileHasData(parsed) {
+      return Array.isArray(parsed && parsed.rows) && parsed.rows.some(r => r && r.values && Object.values(r.values).some(Core.isNum));
+    }
+
+    // Connects the app with the file content. askUser = the user just linked the file.
+    async function syncWithFile(askUser) {
+      if (!(await hasWritePermission(askUser))) { fileState = "needs-permission"; renderFileState(); return; }
+      let parsed = null, fileValid = false;
+      try {
+        const text = await (await fileHandle.getFile()).text();
+        if (text.trim()) { parsed = JSON.parse(text); fileValid = !!parsed && typeof parsed === "object" && Array.isArray(parsed.rows); }
+      } catch (e) { fileValid = false; }
+      const fileHasData = fileValid && dataFileHasData(parsed);
+      const localHasData = hasPopulatedData();
+      let decision = Core.fileSyncDecision({
+        fileValid, fileHasData, localHasData,
+        fileExportedAt: fileValid ? Date.parse(parsed.exportedAt) : 0,
+        localMtime: Number(localStorage.getItem(LOCAL_MTIME_KEY)) || 0
+      });
+      if (askUser && fileHasData && localHasData) {
+        const when = parsed.exportedAt ? new Date(parsed.exportedAt).toLocaleString("he-IL") : "לא ידוע";
+        decision = confirm(`בקובץ יש נתונים (עודכן: ${when}) ויש גם נתונים בדפדפן.\n\nאישור = לטעון את הנתונים מהקובץ (הנתונים בדפדפן יוחלפו, נשמר גיבוי אוטומטי)\nביטול = לדרוס את הקובץ בנתונים מהדפדפן`) ? "load" : "write";
+      }
+      if (decision === "load") {
+        try {
+          takeAutoSnapshot();
+          const beforeSnap = cloneSnapshot();
+          restoreFromObject(parsed);
+          recordAction("טעינת נתונים מהקובץ", beforeSnap);
+          showToast("הנתונים נטענו מקובץ הנתונים", { showUndo: true });
+        } catch (e) {
+          console.error("[Investment Tracker] load from data file failed", e);
+          showToast("הקובץ אינו תקין — הנתונים בדפדפן לא שונו");
+          fileState = "error"; renderFileState();
+          return;
+        }
+      }
+      fileState = "ok";
+      await writeFileNow();
+      renderFileState();
+    }
+
+    async function setHandle(h) {
+      fileHandle = h;
+      await idbOp("readwrite", st => st.put(h, FS_KEY));
+    }
+
+    document.getElementById("btnLinkDataFile").addEventListener("click", async () => {
+      if (!fsSupported()) { showToast("הדפדפן אינו תומך בחיבור קובץ — השתמש ב-Edge או Chrome"); return; }
+      try {
+        const [h] = await window.showOpenFilePicker({ types: JSON_PICKER_TYPES, multiple: false });
+        await setHandle(h);
+        await syncWithFile(true);
+        showToast(`מחובר לקובץ: ${h.name}`);
+      } catch (e) { if (e && e.name !== "AbortError") { console.error(e); showToast("חיבור הקובץ נכשל"); } }
+    });
+    document.getElementById("btnCreateDataFile").addEventListener("click", async () => {
+      if (!fsSupported()) { showToast("הדפדפן אינו תומך בחיבור קובץ — השתמש ב-Edge או Chrome"); return; }
+      try {
+        const h = await window.showSaveFilePicker({ suggestedName: "savings_data.json", types: JSON_PICKER_TYPES });
+        await setHandle(h);
+        fileState = "ok";
+        await writeFileNow();
+        showToast(`נוצר קובץ נתונים: ${h.name}`);
+      } catch (e) { if (e && e.name !== "AbortError") { console.error(e); showToast("יצירת הקובץ נכשלה"); } }
+    });
+    document.getElementById("btnUnlinkDataFile").addEventListener("click", async () => {
+      fileHandle = null; fileState = "none";
+      try { await idbOp("readwrite", st => st.delete(FS_KEY)); } catch (e) {}
+      renderFileState();
+      showToast("קובץ הנתונים נותק (הקובץ עצמו לא נמחק)");
+    });
+    document.getElementById("btnFileLinkGrant").addEventListener("click", () => { syncWithFile(true).catch(console.error); });
+
+    (async function initDataFile() {
+      renderFileState();
+      if (!fsSupported()) return;
+      try {
+        const h = await idbOp("readonly", st => st.get(FS_KEY));
+        if (!h) return;
+        fileHandle = h;
+        if (await hasWritePermission(false)) await syncWithFile(false);
+        else { fileState = "needs-permission"; renderFileState(); }
+      } catch (e) { console.error("[Investment Tracker] data file init failed", e); }
+    })();
 
     // Cross-tab sync: another tab saved -> reload state here instead of overwriting it later.
     (function setupStorageSync() {
