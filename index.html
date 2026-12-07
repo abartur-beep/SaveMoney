@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="ניהול השקעות" />
   <meta name="theme-color" content="#1e3a5f" />
-  <title>ניהול השקעות — גרסה אישית — Rev 5.3</title>
+  <title>ניהול השקעות — גרסה אישית — Rev 5.4</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -162,7 +162,7 @@
         background-color: #ffffff !important;
         color: #0f172a !important;
       }
-      header button, nav, #resetModal, #calendarModal, #manageFundsModal, #changePinModal, #toast, #btnAddMonth, #btnOpenManageFunds, #btnAddAgent, #quickEntryCard, #monthlyControlsBar, #pinLockOverlay {
+      header button, nav, #resetModal, #calendarModal, #manageFundsModal, #changePinModal, #autoBackupModal, #backupReminder, #toast, #btnAddMonth, #btnOpenManageFunds, #btnAddAgent, #quickEntryCard, #monthlyControlsBar, #pinLockOverlay {
         display: none !important;
       }
       header {
@@ -224,7 +224,7 @@
       <div>
         <div class="flex items-center gap-2.5 flex-wrap">
           <h1 class="text-xl sm:text-2xl font-bold tracking-tight">ניהול השקעות אישי</h1>
-          <span class="inline-flex items-center px-2.5 py-0.5 flat-pill text-xs font-bold bg-[#2b6cb0] text-white border border-white/20" title="גרסת האפליקציה">Rev 5.3</span>
+          <span class="inline-flex items-center px-2.5 py-0.5 flat-pill text-xs font-bold bg-[#2b6cb0] text-white border border-white/20" title="גרסת האפליקציה">Rev 5.4</span>
           <span class="inline-flex items-center gap-1.5 px-3 py-0.5 flat-pill text-xs font-semibold bg-[#162c49] text-slate-200 border border-white/15">
             <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
             <span>שמירה מקומית מאובטחת</span>
@@ -425,7 +425,7 @@
                 <th class="px-4 py-3.5 font-semibold">דמי ניהול מהפקדה</th>
                 <th class="px-4 py-3.5 font-semibold">יתרה התחלתית</th>
                 <th class="px-4 py-3.5 font-semibold">יתרה עדכנית</th>
-                <th class="px-4 py-3.5 font-semibold">שינוי מצטבר (₪)</th>
+                <th class="px-4 py-3.5 font-semibold" title="שינוי יתרה פחות הפקדות/משיכות">רווח מצטבר (ללא הפקדות)</th>
                 <th class="px-4 py-3.5 font-semibold">חלק מהתיק</th>
               </tr>
             </thead>
@@ -823,7 +823,17 @@
           const row = rows[i];
           if (!row.values || typeof row.values !== "object") row.values = {};
           const hasAny = funds.some(f => isNum(row.values[f.id]));
-          const total = hasAny ? funds.reduce((s, f) => s + (Number(row.values[f.id]) || 0), 0) : null;
+          // A fund left empty in a row keeps its last known balance, so a partly filled
+          // month does not look like a crash of the whole portfolio.
+          const effValues = {};
+          let partial = false;
+          funds.forEach(f => {
+            const v = row.values[f.id];
+            if (isNum(v)) effValues[f.id] = v;
+            else if (hasAny && isNum(lastKnownFund[f.id])) { effValues[f.id] = lastKnownFund[f.id]; partial = true; }
+            else { effValues[f.id] = 0; if (hasAny) partial = true; }
+          });
+          const total = hasAny ? funds.reduce((s, f) => s + effValues[f.id], 0) : null;
           const fundFlows = {};
           let flow = 0;
           funds.forEach(f => {
@@ -848,7 +858,7 @@
             else fundDiffs[f.id] = null;
           });
           if (total !== null) lastKnownTotal = total;
-          computed.push({ ...row, total, flow, fundFlows, rawDiff, momDiff, momPct, cumDiff, cumFlow, fundDiffs });
+          computed.push({ ...row, total, effValues, partial: hasAny && partial, flow, fundFlows, rawDiff, momDiff, momPct, cumDiff, cumFlow, fundDiffs });
         }
         return computed;
       }
@@ -909,10 +919,11 @@
 
         const rows = parsed.rows.map((r) => {
           if (!r || typeof r !== "object") throw new Error("Invalid row");
+          if (!Number.isInteger(r.year) || r.year < 1900 || r.year > 3000 || !Number.isInteger(r.monthIndex) || r.monthIndex < 0 || r.monthIndex > 11) throw new Error("Invalid row date");
           const vals = { ...(r.values && typeof r.values === "object" ? r.values : {}) };
           funds.forEach(f => { if (!(f.id in vals)) vals[f.id] = null; });
-          return normalizeRow({ ...r, values: vals });
-        });
+          return normalizeRow({ ...r, monthName: HEB[r.monthIndex], values: vals });
+        }).sort((x, y) => monthKey(x) - monthKey(y));
         const trackSrc = parsed.tracks || currentTracks || {};
         const tracks = {};
         Object.keys(trackSrc).forEach((id) => {
@@ -931,7 +942,24 @@
         return { funds, rows, tracks, goalAmount, agents };
       }
 
-      return { isAutoLockMonth, HEB, FUND_TYPES, isNum, safeUrl, parseCommaInt, sanitizeFund, normalizeRow, computeMetrics, forecastGoal, validateBackup, monthKey };
+      // Per-fund start balance, latest balance and profit net of deposits/withdrawals.
+      function fundSummary(computed, f, latest) {
+      const firstIdx = computed.findIndex(r => r.values && typeof r.values[f.id] === "number" && !Number.isNaN(r.values[f.id]));
+      const initVal = firstIdx >= 0 ? Number(computed[firstIdx].values[f.id]) : (Number(f.initial) || 0);
+      const curr = (latest && latest.effValues) ? (Number(latest.effValues[f.id]) || 0) : 0;
+      let flowSum = 0;
+      if (firstIdx >= 0) {
+        for (let i = firstIdx + 1; i < computed.length; i++) {
+          if (computed[i].total === null) continue;
+          flowSum += (computed[i].fundFlows && computed[i].fundFlows[f.id]) || 0;
+          if (computed[i] === latest) break;
+        }
+      }
+      return { initVal, curr, flowSum, diff: curr - initVal - flowSum };
+      }
+
+
+      return { fundSummary, isAutoLockMonth, HEB, FUND_TYPES, isNum, safeUrl, parseCommaInt, sanitizeFund, normalizeRow, computeMetrics, forecastGoal, validateBackup, monthKey };
     })();
 
   </script>
@@ -998,6 +1026,7 @@
       if (errEl) errEl.textContent = "";
       const wrapper = document.getElementById("protectedAppWrapper");
       const overlay = document.getElementById("pinLockOverlay");
+      document.querySelectorAll(".modal-backdrop").forEach(m => m.classList.add("hidden"));
       if (wrapper) wrapper.classList.add("hidden");
       if (overlay) overlay.classList.remove("hidden");
     }
@@ -1482,6 +1511,8 @@
       cumDiffEl.className = `text-2xl font-bold mt-3 tabular-nums ${latest.cumDiff > 0 ? "text-emerald-700" : latest.cumDiff < 0 ? "text-red-700" : "text-slate-700"}`;
     }
 
+    function fundSummary(computed, f, latest) { return Core.fundSummary(computed, f, latest); }
+
     function renderDashSummary(computed) {
       const populated = computed.filter(r => r.total !== null);
       const latest = populated.length > 0 ? populated[populated.length - 1] : computed[0];
@@ -1490,14 +1521,13 @@
       const tbody = document.getElementById("dashSummaryBody");
       let html = "";
       let initSum = 0;
+      let diffSum = 0;
 
       state.funds.forEach(f => {
-        const firstPopRow = computed.find(r => r.values && typeof r.values[f.id] === "number" && !Number.isNaN(r.values[f.id]));
-        const initVal = firstPopRow ? Number(firstPopRow.values[f.id]) : (Number(f.initial) || 0);
-        const curr = (latest && latest.values) ? (Number(latest.values[f.id]) || 0) : 0;
-        const diff = curr - initVal;
+        const { initVal, curr, diff } = fundSummary(computed, f, latest);
         const share = latestTotal > 0 ? (curr / latestTotal) : 0;
         initSum += initVal;
+        diffSum += diff;
 
         const trackObj = state.tracks[f.id] || { name: "", equityPct: 50 };
 
@@ -1525,7 +1555,7 @@
         `;
       });
 
-      const totalDiff = latestTotal - initSum;
+      const totalDiff = diffSum;
       html += `
         <tr class="bg-slate-100 font-bold border-t-2 border-[#1e3a5f]">
           <td class="px-4 py-3.5 text-[#1e3a5f]">סה"כ תיק חסכונות</td>
@@ -1587,6 +1617,12 @@
       if (lastPopIdx >= 0 && lastPopIdx + 1 < state.rows.length) {
         const nextRow = state.rows[lastPopIdx + 1];
         return { year: nextRow.year, monthIndex: nextRow.monthIndex };
+      }
+      if (lastPopIdx >= 0) {
+        const last = state.rows[state.rows.length - 1];
+        return last.monthIndex === 11
+          ? { year: last.year + 1, monthIndex: 0 }
+          : { year: last.year, monthIndex: last.monthIndex + 1 };
       }
       if (state.rows.length > 0) {
         const first = state.rows[0];
@@ -1983,7 +2019,7 @@
         data: {
           labels: hasData ? state.funds.map(f => f.name) : ["ממתין להזנת נתונים"],
           datasets: [{
-            data: hasData ? state.funds.map(f => Number(latest.values[f.id]) || 0) : [1],
+            data: hasData ? state.funds.map(f => Math.max(0, Number(latest.effValues[f.id]) || 0)) : [1],
             backgroundColor: hasData ? state.funds.map(f => f.color) : ["#cbd5e1"],
             borderWidth: 2,
             borderColor: theme.doughnutBorder
@@ -2029,7 +2065,7 @@
       const theme = getChartTheme();
       const byProvider = {};
       state.funds.forEach(f => {
-        const val = Number(latest.values[f.id]) || 0;
+        const val = Math.max(0, Number(latest.effValues[f.id]) || 0);
         const prov = f.provider || "אחר";
         byProvider[prov] = (byProvider[prov] || 0) + val;
       });
@@ -2094,7 +2130,7 @@
       document.getElementById("goalProgressBar").style.width = `${clampedPct.toFixed(1)}%`;
 
       const remaining = Math.max(0, state.goalAmount - currentTotal);
-      document.getElementById("goalRemainingText").textContent = remaining === 0
+      document.getElementById("goalRemainingText").textContent = !(state.goalAmount > 0) ? "הגדר סכום יעד" : remaining === 0
         ? "הגעת ליעד שהגדרת!"
         : `נותרו ${formatNIS(remaining)} ליעד`;
 
@@ -2103,6 +2139,11 @@
       const scEl = document.getElementById("goalScenarios");
       if (scEl) scEl.textContent = "";
 
+      if (!(state.goalAmount > 0)) {
+        avgEl.textContent = "—";
+        etaEl.textContent = "הגדר סכום יעד לחישוב";
+        return;
+      }
       const fc = Core.forecastGoal(computed, goal);
       if (!fc) {
         avgEl.textContent = "ממתין לחודש נוסף";
@@ -2445,7 +2486,7 @@
     if (btnBackupJson) btnBackupJson.addEventListener("click", () => {
       const backup = {
         version: 3,
-        appRevision: "Rev 5.3",
+        appRevision: "Rev 5.4",
         exportedAt: new Date().toISOString(),
         funds: state.funds,
         rows: state.rows,
@@ -2459,7 +2500,8 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "savings_backup.json";
+      const dn = new Date(), p2 = (n) => String(n).padStart(2, "0");
+      a.download = `savings_backup_${dn.getFullYear()}-${p2(dn.getMonth() + 1)}-${p2(dn.getDate())}.json`;
       a.style.display = "none";
       document.body.appendChild(a);
       a.click();
@@ -2576,13 +2618,12 @@
       const tbl = (rows) => tag("table", "", rows);
 
       let initSum = 0;
+      let diffSum = 0;
       const fundRowsHtml = state.funds.map((f, i) => {
-        const firstPop = computed.find(r => typeof r.values[f.id] === "number" && !Number.isNaN(r.values[f.id]));
-        const initVal = firstPop ? Number(firstPop.values[f.id]) : (Number(f.initial) || 0);
-        const curr = Number(latest.values[f.id]) || 0;
-        const diff = curr - initVal;
+        const { initVal, curr, diff } = fundSummary(computed, f, latest);
         const share = latestTotal > 0 ? ((curr / latestTotal) * 100).toFixed(1) + "%" : "0.0%";
         initSum += initVal;
+        diffSum += diff;
         const trackName = (state.tracks[f.id] && state.tracks[f.id].name) ? state.tracks[f.id].name : "—";
         const bg = i % 2 === 1 ? "background-color:#f8fafc;" : "";
         const provCell = f.providerUrl
@@ -2657,14 +2698,14 @@
           thCell("שם הקופה", "hdr"), thCell("גוף מנהל", "hdr"), thCell("מסלול השקעה", "hdr"),
           thCell("דמי ניהול מצבירה", "hdr"), thCell("דמי ניהול מהפקדה", "hdr"),
           thCell("יתרה התחלתית", "hdr"), thCell("יתרה עדכנית", "hdr"),
-          thCell("שינוי מצטבר", "hdr"), thCell("חלק מהתיק", "hdr")
+          thCell("רווח מצטבר (ללא הפקדות)", "hdr"), thCell("חלק מהתיק", "hdr")
         ].join("")),
         fundRowsHtml,
         tag("tr", 'class="tot"', [
           tag("td", 'colspan="5"', 'סה"כ תיק השקעות'),
           cell(fmtNum(initSum), "text-align:right;"),
           cell(fmtNum(latestTotal), "text-align:right;"),
-          cell(fmtDiff(latestTotal - initSum), `text-align:right;${diffStyle(latestTotal - initSum)}`),
+          cell(fmtDiff(diffSum), `text-align:right;${diffStyle(diffSum)}`),
           cell(latestTotal > 0 ? "100.0%" : "0.0%", "text-align:right;")
         ].join(""))
       ].join(""));
@@ -2741,7 +2782,8 @@
       let digits = (raw || "").replace(/[^\d]/g, "");
       if (!digits) return "";
       if (digits.startsWith("00")) digits = digits.slice(2);
-      if (digits.startsWith("0")) digits = "972" + digits.slice(1);
+      if (digits.startsWith("9720")) digits = "972" + digits.slice(4);
+      else if (digits.startsWith("0")) digits = "972" + digits.slice(1);
       else if (!digits.startsWith("972") && digits.length === 9) digits = "972" + digits;
       return digits;
     }
@@ -2887,6 +2929,15 @@
     // Calendar Reminder Modal with Date Picker & Midnight-Safe End Time
     const calModal = document.getElementById("calendarModal");
     document.getElementById("btnCalendarIcs").addEventListener("click", () => {
+      // Default to the next upcoming 10th so the suggestion is never in the past.
+      const dateInp = document.getElementById("icsStartDate");
+      if (dateInp) {
+        const t = new Date();
+        const d = new Date(t.getFullYear(), t.getMonth() + (t.getDate() >= 10 ? 1 : 0), 10);
+        const pad2 = (n) => String(n).padStart(2, "0");
+        const todayStr = `${t.getFullYear()}-${pad2(t.getMonth() + 1)}-${pad2(t.getDate())}`;
+        if (!dateInp.value || dateInp.value < todayStr) dateInp.value = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-10`;
+      }
       calModal.classList.remove("hidden");
     });
     document.getElementById("btnCancelCal").addEventListener("click", () => {
@@ -2918,7 +2969,7 @@
         `DTEND:${fmtLocal(endDt)}`
       ];
       if (repeat) {
-        eventLines.push(`RRULE:FREQ=MONTHLY;BYMONTHDAY=${dy}`);
+        eventLines.push(dy > 28 ? "RRULE:FREQ=MONTHLY;BYMONTHDAY=-1" : `RRULE:FREQ=MONTHLY;BYMONTHDAY=${dy}`);
       }
       eventLines.push(
         "SUMMARY:עדכון יתרות — ניהול השקעות",
@@ -2932,7 +2983,18 @@
         "END:VCALENDAR"
       );
 
-      const blob = new Blob([eventLines.join("\r\n")], { type: "text/calendar;charset=utf-8;" });
+      // RFC 5545: fold lines longer than 75 octets (never splitting a UTF-8 character).
+      const enc = new TextEncoder();
+      const foldLine = (line) => {
+        let out = "", bytes = 0;
+        for (const ch of line) {
+          const b = enc.encode(ch).length;
+          if (bytes + b > 74) { out += "\r\n "; bytes = 1; }
+          out += ch; bytes += b;
+        }
+        return out;
+      };
+      const blob = new Blob([eventLines.map(foldLine).join("\r\n") + "\r\n"], { type: "text/calendar;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -3051,7 +3113,7 @@
           if (state.funds.length <= 1) return;
           const removedObj = state.funds.find(x => x.id === fid);
           state.funds = state.funds.filter(f => f.id !== fid);
-          state.rows.forEach(r => { delete r.values[fid]; });
+          state.rows.forEach(r => { delete r.values[fid]; if (r.flows) delete r.flows[fid]; });
           delete state.tracks[fid];
           confirmDeleteFundId = null;
           saveFunds();
