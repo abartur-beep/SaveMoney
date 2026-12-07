@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="ניהול השקעות" />
   <meta name="theme-color" content="#1e3a5f" />
-  <title>ניהול השקעות — גרסה אישית — Rev 5.2</title>
+  <title>ניהול השקעות — גרסה אישית — Rev 5.3</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -224,7 +224,7 @@
       <div>
         <div class="flex items-center gap-2.5 flex-wrap">
           <h1 class="text-xl sm:text-2xl font-bold tracking-tight">ניהול השקעות אישי</h1>
-          <span class="inline-flex items-center px-2.5 py-0.5 flat-pill text-xs font-bold bg-[#2b6cb0] text-white border border-white/20" title="גרסת האפליקציה">Rev 5.2</span>
+          <span class="inline-flex items-center px-2.5 py-0.5 flat-pill text-xs font-bold bg-[#2b6cb0] text-white border border-white/20" title="גרסת האפליקציה">Rev 5.3</span>
           <span class="inline-flex items-center gap-1.5 px-3 py-0.5 flat-pill text-xs font-semibold bg-[#162c49] text-slate-200 border border-white/15">
             <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
             <span>שמירה מקומית מאובטחת</span>
@@ -795,14 +795,22 @@
         return { ...f, providerUrl: safeUrl(f && f.providerUrl), type };
       }
 
-      function normalizeRow(r) {
+      // Auto-lock only applies to months older than the previous calendar month;
+      // the current and previous month stay open because balances are usually entered after month end.
+      function currentMonthKey() { const d = new Date(); return d.getFullYear() * 12 + d.getMonth(); }
+      function isAutoLockMonth(year, monthIndex, nowKey) {
+        const k = year * 12 + monthIndex;
+        return Number.isFinite(k) && k < (nowKey === undefined ? currentMonthKey() : nowKey) - 1;
+      }
+
+      function normalizeRow(r, nowKey) {
         const vals = (r && r.values && typeof r.values === "object") ? r.values : {};
         const hasAny = Object.values(vals).some(isNum);
         const flows = {};
         if (r && r.flows && typeof r.flows === "object" && !Array.isArray(r.flows)) {
           Object.keys(r.flows).forEach(k => { if (isNum(r.flows[k])) flows[k] = r.flows[k]; });
         }
-        return { ...r, values: vals, flows, locked: typeof (r && r.locked) === "boolean" ? r.locked : hasAny };
+        return { ...r, values: vals, flows, locked: typeof (r && r.locked) === "boolean" ? r.locked : (hasAny && isAutoLockMonth(r && r.year, r && r.monthIndex, nowKey)) };
       }
 
       // row.flows[fundId] = net deposits (+) / withdrawals (-) into that fund during the month.
@@ -923,7 +931,7 @@
         return { funds, rows, tracks, goalAmount, agents };
       }
 
-      return { HEB, FUND_TYPES, isNum, safeUrl, parseCommaInt, sanitizeFund, normalizeRow, computeMetrics, forecastGoal, validateBackup, monthKey };
+      return { isAutoLockMonth, HEB, FUND_TYPES, isNum, safeUrl, parseCommaInt, sanitizeFund, normalizeRow, computeMetrics, forecastGoal, validateBackup, monthKey };
     })();
 
   </script>
@@ -2350,7 +2358,7 @@
         existingRow.values = { ...existingRow.values, ...newValues };
         existingRow.flows = newFlows;
         existingRow.note = note;
-        if (hasAnyValue) existingRow.locked = true;
+        if (hasAnyValue && Core.isAutoLockMonth(y, m)) existingRow.locked = true;
       } else {
         state.rows.push({
           year: y,
@@ -2359,7 +2367,7 @@
           values: newValues,
           flows: newFlows,
           note,
-          locked: hasAnyValue
+          locked: hasAnyValue && Core.isAutoLockMonth(y, m)
         });
         state.rows.sort((a, b) => (a.year * 12 + a.monthIndex) - (b.year * 12 + b.monthIndex));
       }
@@ -2367,7 +2375,8 @@
       saveState();
       recordAction(`שמירת יתרות ${HEBREW_MONTHS[m]} ${y}`, beforeSnap);
       renderAll();
-      showToast(`היתרות ל${HEBREW_MONTHS[m]} ${y} נשמרו וננעלו בהצלחה!`, { showUndo: true });
+      const nowLocked = state.rows.find(r => r.year === y && r.monthIndex === m)?.locked;
+      showToast(`היתרות ל${HEBREW_MONTHS[m]} ${y} נשמרו${nowLocked ? " וננעלו" : ""} בהצלחה!`, { showUndo: true });
     });
 
     document.getElementById("btnQuickLockToggle").addEventListener("click", () => {
@@ -2435,7 +2444,7 @@
     if (btnBackupJson) btnBackupJson.addEventListener("click", () => {
       const backup = {
         version: 3,
-        appRevision: "Rev 5.2",
+        appRevision: "Rev 5.3",
         exportedAt: new Date().toISOString(),
         funds: state.funds,
         rows: state.rows,
