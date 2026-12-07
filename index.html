@@ -7,13 +7,17 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="ניהול השקעות" />
   <meta name="theme-color" content="#1e3a5f" />
-  <title>ניהול השקעות — גרסה 4.8</title>
+  <title>ניהול השקעות — גרסה אישית — Rev 5.2</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <!-- Local-first: put files in ./vendor/ (see make_offline.py) for offline use; CDN is the fallback. -->
+  <script src="vendor/tailwind.js"></script>
+  <script>window.tailwind || document.write('<script src="https://cdn.tailwindcss.com/3.4.17"><\/script>')</script>
+  <script src="vendor/chart.umd.min.js"></script>
+  <script>window.Chart || document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"><\/script>')</script>
+  <script src="vendor/lucide.min.js"></script>
+  <script>window.lucide || document.write('<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"><\/script>')</script>
   <style>
     /* Android 14 / Material You Flat Design System */
     :root {
@@ -64,6 +68,25 @@
     tbody .sticky-col-year,
     tbody .sticky-col-month {
       background-color: #f8fafc;
+    }
+    /* Mobile: tables become stacked cards instead of scrolling sideways */
+    @media (max-width: 640px) {
+      table.mobile-cards, table.mobile-cards tbody { display: block; width: 100%; }
+      table.mobile-cards thead { display: none; }
+      table.mobile-cards tr {
+        display: block; margin: 10px 8px; background: #fff;
+        border: 1px solid var(--md-outline-variant); border-radius: 16px; overflow: hidden;
+      }
+      table.mobile-cards td {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        padding: 6px 12px !important; position: static !important; border-left: 0 !important;
+        background-color: transparent !important; white-space: normal !important;
+      }
+      table.mobile-cards td::before {
+        content: attr(data-label); font-size: 11px; font-weight: 600; color: #64748b; flex-shrink: 0;
+      }
+      table.mobile-cards td .relative, table.mobile-cards td input.note-input { width: 62% !important; }
+      #monthlyTableScrollWrap { overflow-x: visible; }
     }
     @media (max-width: 640px) {
       input, select, textarea {
@@ -139,7 +162,7 @@
         background-color: #ffffff !important;
         color: #0f172a !important;
       }
-      header button, nav, #resetModal, #calendarModal, #manageFundsModal, #cloudSyncModal, #changePinModal, #toast, #btnAddMonth, #btnOpenManageFunds, #btnAddAgent, #quickEntryCard, #monthlyControlsBar, #cloudStatusPill, #pinLockOverlay {
+      header button, nav, #resetModal, #calendarModal, #manageFundsModal, #changePinModal, #toast, #btnAddMonth, #btnOpenManageFunds, #btnAddAgent, #quickEntryCard, #monthlyControlsBar, #pinLockOverlay {
         display: none !important;
       }
       header {
@@ -153,7 +176,7 @@
 </head>
 <body class="min-h-screen antialiased">
 
-  <!-- Full-Screen PIN Lock Overlay -->
+  <!-- Full-Screen PIN Lock Overlay (Default Code: 0000) -->
   <div id="pinLockOverlay" class="fixed inset-0 z-[100] bg-[#eef2f6] flex items-center justify-center p-4 select-none">
     <div id="pinLockCard" class="flat-card max-w-sm w-full p-6 sm:p-7 text-center space-y-5">
       <div class="mx-auto w-14 h-14 rounded-2xl bg-blue-50 text-[#1e3a5f] flex items-center justify-center">
@@ -161,17 +184,15 @@
       </div>
       <div>
         <h2 class="text-xl font-bold text-[#1e3a5f]">גישה מוגנת — ניהול השקעות</h2>
-        <p class="text-xs text-slate-500 mt-1">הזן קוד גישה בן 6 ספרות לצפייה בנתונים</p>
+        <p class="text-xs text-slate-500 mt-1">הזן קוד גישה בן 4 ספרות. קוד ברירת המחדל: 0000 — מומלץ לשנות אותו בהגדרות</p>
       </div>
 
-      <!-- 6 PIN Dots -->
-      <div id="pinDotsRow" class="flex items-center justify-center gap-3 py-1" dir="ltr">
-        <span data-pin-dot="0" class="w-3.5 h-3.5 rounded-full border-2 border-slate-300 bg-transparent transition-all"></span>
-        <span data-pin-dot="1" class="w-3.5 h-3.5 rounded-full border-2 border-slate-300 bg-transparent transition-all"></span>
-        <span data-pin-dot="2" class="w-3.5 h-3.5 rounded-full border-2 border-slate-300 bg-transparent transition-all"></span>
-        <span data-pin-dot="3" class="w-3.5 h-3.5 rounded-full border-2 border-slate-300 bg-transparent transition-all"></span>
-        <span data-pin-dot="4" class="w-3.5 h-3.5 rounded-full border-2 border-slate-300 bg-transparent transition-all"></span>
-        <span data-pin-dot="5" class="w-3.5 h-3.5 rounded-full border-2 border-slate-300 bg-transparent transition-all"></span>
+      <!-- 4 PIN Dots -->
+      <div id="pinDotsRow" class="flex items-center justify-center gap-3.5 py-1" dir="ltr">
+        <span data-pin-dot="0" class="w-4 h-4 rounded-full border-2 border-slate-300 bg-transparent transition-all"></span>
+        <span data-pin-dot="1" class="w-4 h-4 rounded-full border-2 border-slate-300 bg-transparent transition-all"></span>
+        <span data-pin-dot="2" class="w-4 h-4 rounded-full border-2 border-slate-300 bg-transparent transition-all"></span>
+        <span data-pin-dot="3" class="w-4 h-4 rounded-full border-2 border-slate-300 bg-transparent transition-all"></span>
       </div>
 
       <div id="pinErrorMsg" class="text-xs font-semibold text-red-600 h-4"></div>
@@ -202,12 +223,12 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div>
         <div class="flex items-center gap-2.5 flex-wrap">
-          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">ניהול השקעות — גרסה 4.8</h1>
-          <span class="px-3 py-0.5 flat-pill text-xs font-semibold bg-[#2b6cb0] text-white">גרסה 4.8</span>
-          <button id="cloudStatusPill" type="button" title="הגדרות סנכרון ענן אוטומטי" class="inline-flex items-center gap-1.5 px-3 py-0.5 flat-pill text-xs font-semibold bg-[#162c49] hover:bg-[#235891] text-slate-200 border border-white/15 transition">
-            <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-            <span id="cloudStatusLabel">מקומי בלבד</span>
-          </button>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">ניהול השקעות אישי</h1>
+          <span class="inline-flex items-center px-2.5 py-0.5 flat-pill text-xs font-bold bg-[#2b6cb0] text-white border border-white/20" title="גרסת האפליקציה">Rev 5.2</span>
+          <span class="inline-flex items-center gap-1.5 px-3 py-0.5 flat-pill text-xs font-semibold bg-[#162c49] text-slate-200 border border-white/15">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span>שמירה מקומית מאובטחת</span>
+          </span>
         </div>
         <p class="text-sm text-slate-200 mt-0.5">מעקב חודשי, חישוב רווח והפסד אוטומטי ודשבורד אינטראקטיבי</p>
       </div>
@@ -232,10 +253,6 @@
           <i data-lucide="chevron-down" class="w-4 h-4"></i>
         </button>
         <div id="mainMenuDropdown" class="hidden absolute left-0 top-full mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-3xl bg-white text-slate-800 border border-slate-200 p-2 z-50">
-          <button id="btnCloudSyncMenu" type="button" class="w-full px-3.5 py-2.5 rounded-2xl text-right text-sm font-semibold hover:bg-slate-100 flex items-center gap-2.5 transition">
-            <i data-lucide="cloud" class="w-4 h-4 text-[#2b6cb0] shrink-0"></i>
-            <span>סנכרון ענן אוטומטי</span>
-          </button>
           <button id="btnCalendarIcs" type="button" class="w-full px-3.5 py-2.5 rounded-2xl text-right text-sm font-semibold hover:bg-slate-100 flex items-center gap-2.5 transition">
             <i data-lucide="calendar-plus" class="w-4 h-4 text-indigo-600 shrink-0"></i>
             <span>תזכורת יומן (.ics)</span>
@@ -256,6 +273,10 @@
           <button id="btnBackupJson" type="button" class="w-full px-3.5 py-2.5 rounded-2xl text-right text-sm font-semibold hover:bg-slate-100 flex items-center gap-2.5 transition">
             <i data-lucide="save" class="w-4 h-4 text-[#2b6cb0] shrink-0"></i>
             <span>שמור גיבוי (JSON)</span>
+          </button>
+          <button id="btnAutoBackups" type="button" class="w-full px-3.5 py-2.5 rounded-2xl text-right text-sm font-semibold hover:bg-slate-100 flex items-center gap-2.5 transition">
+            <i data-lucide="history" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+            <span>שחזור מגיבוי אוטומטי</span>
           </button>
           <button id="btnRestoreJson" type="button" class="w-full px-3.5 py-2.5 rounded-2xl text-right text-sm font-semibold hover:bg-slate-100 flex items-center gap-2.5 transition">
             <i data-lucide="upload" class="w-4 h-4 text-slate-600 shrink-0"></i>
@@ -285,13 +306,13 @@
           <span class="text-sm font-semibold text-slate-500">סה"כ צבירה נוכחית</span>
           <span class="p-2.5 rounded-2xl bg-blue-50 text-[#1e3a5f]"><i data-lucide="wallet" class="w-5 h-5"></i></span>
         </div>
-        <div id="kpiTotal" class="text-2xl font-bold text-[#1e3a5f] mt-3 tabular-nums">2,270,334 ₪</div>
-        <div id="kpiLatestMonth" class="text-xs text-slate-500 mt-1">נכון לאוקטובר 2026</div>
+        <div id="kpiTotal" class="text-2xl font-bold text-[#1e3a5f] mt-3 tabular-nums">0 ₪</div>
+        <div id="kpiLatestMonth" class="text-xs text-slate-500 mt-1">טרם הוזנו נתונים</div>
       </div>
 
       <div class="flat-card p-5">
         <div class="flex items-center justify-between">
-          <span class="text-sm font-semibold text-slate-500">רווח / הפסד חודש אחרון</span>
+          <span class="text-sm font-semibold text-slate-500">רווח / הפסד חודש אחרון (ללא הפקדות)</span>
           <span class="p-2.5 rounded-2xl bg-emerald-50 text-emerald-700"><i data-lucide="trending-up" class="w-5 h-5"></i></span>
         </div>
         <div id="kpiMomDiff" class="text-2xl font-bold text-slate-700 mt-3 tabular-nums">0 ₪</div>
@@ -309,13 +330,21 @@
 
       <div class="flat-card p-5">
         <div class="flex items-center justify-between">
-          <span class="text-sm font-semibold text-slate-500">רווח / הפסד מצטבר</span>
+          <span class="text-sm font-semibold text-slate-500">רווח / הפסד מצטבר (ללא הפקדות)</span>
           <span class="p-2.5 rounded-2xl bg-amber-50 text-amber-700"><i data-lucide="bar-chart-3" class="w-5 h-5"></i></span>
         </div>
         <div id="kpiCumDiff" class="text-2xl font-bold text-slate-700 mt-3 tabular-nums">0 ₪</div>
-        <div class="text-xs text-slate-500 mt-1">מתחילת המעקב (פבר׳ 2026)</div>
+        <div class="text-xs text-slate-500 mt-1">מתחילת המעקב</div>
       </div>
     </section>
+
+    <div id="backupReminder" class="hidden flat-card px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-amber-300 bg-amber-50" role="status">
+      <span id="backupReminderText" class="text-sm font-semibold text-amber-900"></span>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnBackupReminderNow" type="button" class="px-3.5 py-1.5 flat-pill text-xs font-semibold bg-[#1e3a5f] text-white hover:bg-[#2b6cb0] transition">הורד גיבוי עכשיו</button>
+        <button id="btnBackupReminderSnooze" type="button" class="px-3.5 py-1.5 flat-pill text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 transition">הזכר בעוד שבוע</button>
+      </div>
+    </div>
 
     <!-- Material 3 Pill Navigation Tabs -->
     <nav class="flex flex-wrap gap-2" aria-label="תצוגות">
@@ -373,12 +402,12 @@
         </div>
       </div>
 
-      <!-- Summary Table by Fund (Placed right after P&L Chart) -->
+      <!-- Summary Table by Fund -->
       <div class="flat-card overflow-hidden">
         <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
             <h2 class="text-lg font-bold text-[#1e3a5f]">פירוט קופות ודמי ניהול</h2>
-            <span class="text-xs text-slate-500">סיכום אוטומטי מהמעקב החודשי</span>
+            <span class="text-xs text-slate-500">התאם את שמות הקופות, הגופים המנהלים ודמי הניהול שלך</span>
           </div>
           <button id="btnOpenManageFunds" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 flat-pill text-xs font-semibold bg-[#2b6cb0] hover:bg-[#1e3a5f] text-white transition">
             <i data-lucide="settings-2" class="w-4 h-4"></i>
@@ -420,7 +449,7 @@
             <div class="flex items-center gap-2">
               <label for="goalAmountInput" class="text-xs font-semibold text-slate-600 whitespace-nowrap">סכום יעד (₪):</label>
               <div class="relative">
-                <input id="goalAmountInput" type="text" inputmode="numeric" value="3,000,000"
+                <input id="goalAmountInput" type="text" inputmode="numeric" value="1,000,000"
                   class="flat-input w-40 pl-7 pr-3 py-1.5 text-sm font-bold text-right tabular-nums" dir="ltr" />
                 <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 pointer-events-none">₪</span>
               </div>
@@ -429,20 +458,21 @@
 
           <div class="space-y-3">
             <div class="flex items-center justify-between text-sm">
-              <span class="font-semibold text-slate-700">התקדמות ליעד: <span id="goalPctText" class="text-[#1e3a5f] font-bold">75.7%</span></span>
-              <span id="goalRemainingText" class="text-slate-600">נותרו 729,666 ₪ ליעד</span>
+              <span class="font-semibold text-slate-700">התקדמות ליעד: <span id="goalPctText" class="text-[#1e3a5f] font-bold">0.0%</span></span>
+              <span id="goalRemainingText" class="text-slate-600">נותרו 1,000,000 ₪ ליעד</span>
             </div>
             <div class="w-full h-3.5 bg-slate-100 flat-pill overflow-hidden border border-slate-200">
-              <div id="goalProgressBar" class="h-full bg-[#2b6cb0] flat-pill transition-all duration-300" style="width: 75.7%;"></div>
+              <div id="goalProgressBar" class="h-full bg-[#2b6cb0] flat-pill transition-all duration-300" style="width: 0%;"></div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
               <div class="flat-tonal-card p-3.5">
                 <div class="text-xs text-slate-500 font-semibold">קצב צמיחה חודשי ממוצע</div>
-                <div id="goalAvgGrowth" class="text-base font-bold text-[#1e3a5f] mt-1 tabular-nums">ממתין לחודש נוסף</div>
+                <div id="goalAvgGrowth" class="text-base font-bold text-[#1e3a5f] mt-1 tabular-nums">ממתין לנתונים</div>
               </div>
               <div class="flat-tonal-card p-3.5">
                 <div class="text-xs text-slate-500 font-semibold">זמן משוער להגעה ליעד</div>
                 <div id="goalEtaText" class="text-base font-bold text-[#1e3a5f] mt-1">הזן נתוני חודש נוסף לחישוב</div>
+                <div id="goalScenarios" class="text-[11px] text-slate-500 mt-1.5 leading-snug"></div>
               </div>
             </div>
           </div>
@@ -465,7 +495,7 @@
             <span class="p-2.5 rounded-2xl bg-blue-50 text-[#1e3a5f]"><i data-lucide="users" class="w-5 h-5"></i></span>
             <div>
               <h2 class="text-lg font-bold text-[#1e3a5f]">פרטי סוכנים ואנשי קשר</h2>
-              <p class="text-xs text-slate-500">נהל את כל הסוכנים ואנשי הקשר שלך עם חיוג ווואטסאפ ישיר (נשמר אוטומטית בדפדפן)</p>
+              <p class="text-xs text-slate-500">נהל את הסוכנים ואנשי הקשר שלך עם חיוג ווואטסאפ ישיר (נשמר אוטומטית בדפדפן)</p>
             </div>
           </div>
           <div class="flex items-center gap-2">
@@ -522,7 +552,7 @@
         <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h2 class="text-lg font-bold text-[#1e3a5f]">טבלת מעקב חודשי</h2>
-            <p class="text-xs text-slate-500 mt-0.5">ניתן לערוך גם ישירות בטבלה — כל שינוי מחושב ונשמר אוטומטית.</p>
+            <p class="text-xs text-slate-500 mt-0.5">ניתן לערוך גם ישירות בטבלה — כל שינוי מחושב ונשמר אוטומטית בדפדפן.</p>
           </div>
           <button id="btnAddMonth" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 flat-pill text-sm font-semibold bg-[#2b6cb0] hover:bg-[#1e3a5f] text-white transition self-start sm:self-auto">
             <i data-lucide="plus-circle" class="w-4 h-4"></i>
@@ -546,7 +576,7 @@
         </div>
 
         <div id="monthlyTableScrollWrap" class="overflow-x-auto">
-          <table class="w-full text-sm text-right">
+          <table id="monthlyTable" class="w-full text-sm text-right mobile-cards">
             <thead id="monthlyTableHead" class="bg-[#1e3a5f] text-white"></thead>
             <tbody id="monthlyTableBody" class="divide-y divide-slate-200"></tbody>
           </table>
@@ -562,7 +592,7 @@
           <p class="text-xs text-slate-500 mt-0.5">מחושב אוטומטית מהנתונים שהוזנו בגיליון המעקב החודשי לעומת חודש קודם.</p>
         </div>
         <div class="overflow-x-auto">
-          <table class="w-full text-sm text-right">
+          <table id="byFundTable" class="w-full text-sm text-right mobile-cards">
             <thead id="byFundTableHead" class="bg-[#1e3a5f] text-white"></thead>
             <tbody id="byFundTableBody" class="divide-y divide-slate-200"></tbody>
           </table>
@@ -575,8 +605,8 @@
   <!-- Reset Confirmation Modal -->
   <div id="resetModal" class="modal-backdrop hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
     <div class="flat-card max-w-md w-full p-6">
-      <h3 class="text-lg font-bold text-[#1e3a5f]">איפוס נתונים לנקודת ההתחלה?</h3>
-      <p class="text-sm text-slate-600 mt-2">פעולה זו תמחק את כל העדכונים הידניים ותחזיר את הטבלה והקופות לנתוני הבסיס.</p>
+      <h3 class="text-lg font-bold text-[#1e3a5f]">איפוס כל הנתונים?</h3>
+      <p class="text-sm text-slate-600 mt-2">פעולה זו תמחק את כל הנתונים שהזנת ותאפס את הטבלה והקופות למצב התחלתי ריק.</p>
       <div class="mt-5 flex justify-end gap-2">
         <button id="btnCancelReset" type="button" class="px-4 py-2 flat-pill text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">ביטול</button>
         <button id="btnConfirmReset" type="button" class="px-4 py-2 flat-pill text-sm font-semibold bg-red-600 hover:bg-red-700 text-white transition">אפס נתונים</button>
@@ -645,7 +675,12 @@
             <label for="newFundProvider" class="block text-xs font-semibold text-slate-600 mb-1">גוף מנהל</label>
             <input id="newFundProvider" type="text" placeholder="לדוגמה: מיטב / אלטשולר" class="flat-input w-full px-3 py-2 text-sm" />
           </div>
-          <div class="sm:col-span-2">
+          <div>
+            <label for="newFundType" class="block text-xs font-semibold text-slate-600 mb-1">סוג נכס</label>
+            <select id="newFundType" class="flat-input w-full px-3 py-2 text-sm">
+            </select>
+          </div>
+          <div>
             <label for="newFundUrl" class="block text-xs font-semibold text-slate-600 mb-1">אתר הבית (אופציונלי)</label>
             <input id="newFundUrl" type="url" dir="ltr" placeholder="https://www.example.co.il/" class="flat-input w-full px-3 py-2 text-sm text-right" />
           </div>
@@ -668,50 +703,18 @@
     </div>
   </div>
 
-  <!-- Cloud Auto-Sync Modal -->
-  <div id="cloudSyncModal" class="modal-backdrop hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-    <div class="flat-card max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
-        <div class="flex items-center gap-2.5">
-          <span class="p-2.5 rounded-2xl bg-blue-50 text-[#2b6cb0]"><i data-lucide="cloud" class="w-5 h-5"></i></span>
-          <div>
-            <h3 class="text-lg font-bold text-[#1e3a5f]">סנכרון ענן אוטומטי בין מכשירים</h3>
-            <p class="text-xs text-slate-500">סנכרון חינמי בזמן אמת בין המחשב, האייפון והאנדרואיד</p>
-          </div>
-        </div>
-        <button id="btnCloseCloudModal" type="button" aria-label="סגור" class="w-8 h-8 flat-pill bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm flex items-center justify-center">✕</button>
+  <!-- Change PIN Code Modal -->
+  <div id="autoBackupModal" class="modal-backdrop hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="flat-card w-full max-w-md p-5 space-y-3 bg-white">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-[#1e3a5f]">גיבויים אוטומטיים (עד 7 ימים אחרונים)</h2>
+        <button id="btnCloseAutoBackups" type="button" aria-label="סגור" class="w-8 h-8 flat-pill hover:bg-slate-100">✕</button>
       </div>
-
-      <div class="flat-tonal-card p-3.5 text-xs text-slate-600 space-y-1.5 leading-relaxed">
-        <div class="font-bold text-[#1e3a5f]">איך מחברים תוך דקה (חד-פעמי):</div>
-        <div>1. היכנס ל-<a href="https://console.firebase.google.com/" target="_blank" rel="noopener noreferrer" class="text-[#2b6cb0] font-bold underline">Firebase Console</a> → צור פרויקט חינמי → <strong>Realtime Database</strong> (במצב Test Mode).</div>
-        <div>2. העתק את כתובת ה-Database URL והזן כאן יחד עם קוד סנכרון אישי (לדוגמה: <code class="bg-slate-200 px-1.5 py-0.5 rounded">artur2026</code>).</div>
-        <div>3. הזן את אותם פרטים גם במכשיר השני — ומאותו רגע כל שינוי יסתנכרן אוטומטית!</div>
-      </div>
-
-      <div class="space-y-3">
-        <div>
-          <label for="cloudDbUrlInput" class="block text-xs font-semibold text-slate-600 mb-1">כתובת Firebase Realtime Database URL *</label>
-          <input id="cloudDbUrlInput" type="url" dir="ltr" placeholder="https://savemoney-default-rtdb.firebaseio.com" class="flat-input w-full px-3 py-2 text-sm text-left" />
-        </div>
-        <div>
-          <label for="cloudSyncKeyInput" class="block text-xs font-semibold text-slate-600 mb-1">קוד סנכרון אישי (מזהה סודי משותף לכל המכשירים) *</label>
-          <input id="cloudSyncKeyInput" type="text" dir="ltr" placeholder="לדוגמה: my-secret-family-key-2026" class="flat-input w-full px-3 py-2 text-sm text-left" />
-        </div>
-        <div id="cloudLastSyncText" class="text-xs text-slate-500">סטטוס: לא מחובר לענן</div>
-      </div>
-
-      <div class="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-        <button id="btnDisconnectCloud" type="button" class="px-3.5 py-2 flat-pill text-xs font-semibold text-red-600 hover:bg-red-50 border border-red-200 transition">נתק סנכרון</button>
-        <div class="flex items-center gap-2">
-          <button id="btnPullCloudNow" type="button" class="px-3.5 py-2 flat-pill text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition">משוך מהענן כעת</button>
-          <button id="btnSaveCloudConfig" type="button" class="px-4 py-2 flat-pill text-xs font-semibold bg-[#1e3a5f] hover:bg-[#2b6cb0] text-white transition">שמור וסנכרן עכשיו</button>
-        </div>
-      </div>
+      <p class="text-xs text-slate-500">נשמרים אוטומטית בדפדפן הזה, פעם ביום. גיבוי קובץ (JSON) עדיין מומלץ.</p>
+      <div id="autoBackupList" class="space-y-2"></div>
     </div>
   </div>
 
-  <!-- Change PIN Code Modal -->
   <div id="changePinModal" class="modal-backdrop hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
     <div class="flat-card max-w-sm w-full p-6 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
@@ -719,7 +722,7 @@
           <span class="p-2.5 rounded-2xl bg-emerald-50 text-emerald-700"><i data-lucide="key-round" class="w-5 h-5"></i></span>
           <div>
             <h3 class="text-lg font-bold text-[#1e3a5f]">שינוי קוד גישה</h3>
-            <p class="text-xs text-slate-500">קוד בן 6 ספרות לנעילת המסך</p>
+            <p class="text-xs text-slate-500">קוד בן 4 ספרות לנעילת המסך</p>
           </div>
         </div>
         <button id="btnCloseChangePin" type="button" aria-label="סגור" class="w-8 h-8 flat-pill bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm flex items-center justify-center">✕</button>
@@ -728,15 +731,15 @@
       <div class="space-y-3">
         <div>
           <label for="currentPinInput" class="block text-xs font-semibold text-slate-600 mb-1">קוד נוכחי *</label>
-          <input id="currentPinInput" type="password" inputmode="numeric" maxlength="6" dir="ltr" placeholder="••••••" class="flat-input w-full px-3 py-2 text-center text-base font-bold tracking-[0.4em]" />
+          <input id="currentPinInput" type="password" inputmode="numeric" maxlength="4" dir="ltr" placeholder="••••" class="flat-input w-full px-3 py-2 text-center text-base font-bold tracking-[0.5em]" />
         </div>
         <div>
-          <label for="newPinInput" class="block text-xs font-semibold text-slate-600 mb-1">קוד חדש (6 ספרות) *</label>
-          <input id="newPinInput" type="password" inputmode="numeric" maxlength="6" dir="ltr" placeholder="••••••" class="flat-input w-full px-3 py-2 text-center text-base font-bold tracking-[0.4em]" />
+          <label for="newPinInput" class="block text-xs font-semibold text-slate-600 mb-1">קוד חדש (4 ספרות) *</label>
+          <input id="newPinInput" type="password" inputmode="numeric" maxlength="4" dir="ltr" placeholder="••••" class="flat-input w-full px-3 py-2 text-center text-base font-bold tracking-[0.5em]" />
         </div>
         <div>
           <label for="confirmPinInput" class="block text-xs font-semibold text-slate-600 mb-1">אימות קוד חדש *</label>
-          <input id="confirmPinInput" type="password" inputmode="numeric" maxlength="6" dir="ltr" placeholder="••••••" class="flat-input w-full px-3 py-2 text-center text-base font-bold tracking-[0.4em]" />
+          <input id="confirmPinInput" type="password" inputmode="numeric" maxlength="4" dir="ltr" placeholder="••••" class="flat-input w-full px-3 py-2 text-center text-base font-bold tracking-[0.5em]" />
         </div>
       </div>
 
@@ -754,33 +757,211 @@
   </div>
   </div>
 
+  <script id="core-logic">
+    // ===== Pure logic (no DOM) — covered by Investment_tracker.test.js =====
+    const Core = (function () {
+      const HEB = ["ינואר","פברואר","מרץ","אפריל","מאי","יוני","יולי","אוגוסט","ספטמבר","אוקטובר","נובמבר","דצמבר"];
+      const FUND_TYPES = {
+        pension: "פנסיה", hishtalmut: "קרן השתלמות", gemel: "קופת גמל", stocks: "מניות / קרנות",
+        deposit: "פיקדון / אג״ח", cash: "מזומן", other: "אחר"
+      };
+
+      function isNum(v) { return typeof v === "number" && Number.isFinite(v); }
+
+      function safeUrl(u) {
+        const t = String(u || "").trim();
+        if (!t) return "";
+        if (/^https?:\/\//i.test(t)) return t;
+        if (/^[a-z][a-z0-9+.-]*:/i.test(t)) return "";
+        return "https://" + t;
+      }
+
+      function parseCommaInt(str) {
+        const raw = String(str === null || str === undefined ? "" : str);
+        const neg = /^\s*[-−–]/.test(raw);
+        const cleaned = raw.replace(/[^\d.]/g, "");
+        if (cleaned === "" || cleaned === ".") return null;
+        const parts = cleaned.split(".");
+        const normalized = parts.length > 1 ? `${parts[0]}.${parts.slice(1).join("")}` : parts[0];
+        const num = Number(normalized);
+        if (Number.isNaN(num)) return null;
+        const r = Math.round(num);
+        return neg && r !== 0 ? -r : r;
+      }
+
+      function sanitizeFund(f) {
+        const guess = { pension: "pension", hishtalmut: "hishtalmut", gemel_inv: "gemel" }[f && f.id] || "other";
+        const type = Object.prototype.hasOwnProperty.call(FUND_TYPES, f && f.type) ? f.type : guess;
+        return { ...f, providerUrl: safeUrl(f && f.providerUrl), type };
+      }
+
+      function normalizeRow(r) {
+        const vals = (r && r.values && typeof r.values === "object") ? r.values : {};
+        const hasAny = Object.values(vals).some(isNum);
+        const flows = {};
+        if (r && r.flows && typeof r.flows === "object" && !Array.isArray(r.flows)) {
+          Object.keys(r.flows).forEach(k => { if (isNum(r.flows[k])) flows[k] = r.flows[k]; });
+        }
+        return { ...r, values: vals, flows, locked: typeof (r && r.locked) === "boolean" ? r.locked : hasAny };
+      }
+
+      // row.flows[fundId] = net deposits (+) / withdrawals (-) into that fund during the month.
+      // momDiff/cumDiff are PROFIT (balance change minus flows).
+      function computeMetrics(funds, rows) {
+        const computed = [];
+        let baseTotal = null, lastKnownTotal = null, cumFlow = 0;
+        const lastKnownFund = {};
+        for (let i = 0; i < rows.length; i++) {
+          const row = rows[i];
+          if (!row.values || typeof row.values !== "object") row.values = {};
+          const hasAny = funds.some(f => isNum(row.values[f.id]));
+          const total = hasAny ? funds.reduce((s, f) => s + (Number(row.values[f.id]) || 0), 0) : null;
+          const fundFlows = {};
+          let flow = 0;
+          funds.forEach(f => {
+            const fl = (hasAny && row.flows && isNum(row.flows[f.id])) ? row.flows[f.id] : 0;
+            fundFlows[f.id] = fl;
+            flow += fl;
+          });
+          const isBase = baseTotal === null && total !== null;
+          if (isBase) baseTotal = total;
+          else if (total !== null) cumFlow += flow;
+
+          const prevTotal = lastKnownTotal;
+          const rawDiff = (total !== null && prevTotal !== null) ? (total - prevTotal) : null;
+          const momDiff = rawDiff !== null ? rawDiff - flow : null;
+          const momPct = (momDiff !== null && prevTotal > 0) ? (momDiff / prevTotal) : null;
+          const cumDiff = (total !== null && baseTotal !== null) ? (total - baseTotal - cumFlow) : null;
+
+          const fundDiffs = {};
+          funds.forEach(f => {
+            const cur = row.values[f.id], prev = lastKnownFund[f.id];
+            if (isNum(cur)) { fundDiffs[f.id] = isNum(prev) ? cur - prev - fundFlows[f.id] : null; lastKnownFund[f.id] = cur; }
+            else fundDiffs[f.id] = null;
+          });
+          if (total !== null) lastKnownTotal = total;
+          computed.push({ ...row, total, flow, fundFlows, rawDiff, momDiff, momPct, cumDiff, cumFlow, fundDiffs });
+        }
+        return computed;
+      }
+
+      const monthKey = (r) => r.year * 12 + r.monthIndex;
+
+      // Compound-growth forecast. Returns null when there is not enough data.
+      function forecastGoal(computed, goal, opts) {
+        const o = Object.assign({ spread: 0.0025, maxMonths: 1200 }, opts || {});
+        const pop = computed.filter(r => r.total !== null);
+        if (pop.length < 2) return null;
+        const elapsed = monthKey(pop[pop.length - 1]) - monthKey(pop[0]);
+        if (elapsed < 1) return null;
+        const current = pop[pop.length - 1].total;
+        let growth = 1, flows = 0;
+        for (let i = 1; i < pop.length; i++) {
+          const pct = pop[i].momPct;
+          growth *= 1 + (pct === null ? 0 : pct);
+          flows += pop[i].flow || 0;
+        }
+        let rate = Math.pow(Math.max(growth, 1e-9), 1 / elapsed) - 1;
+        rate = Math.max(-0.02, Math.min(0.03, rate));
+        const monthlyFlow = flows / elapsed;
+        const sim = (r) => {
+          if (current >= goal) return 0;
+          let b = current;
+          for (let m = 1; m <= o.maxMonths; m++) {
+            b = b * (1 + r) + monthlyFlow;
+            if (b >= goal) return m;
+            if (m > 12 && b <= current && monthlyFlow <= 0 && r <= 0) return null;
+          }
+          return null;
+        };
+        return {
+          current, elapsed, rate, monthlyFlow,
+          annualRate: Math.pow(1 + rate, 12) - 1,
+          base: sim(rate),
+          pessimistic: sim(rate - o.spread),
+          optimistic: sim(rate + o.spread)
+        };
+      }
+
+      // Validates + normalizes a backup object. Throws Error on invalid input.
+      function validateBackup(parsed, ctx) {
+        const { defaultFunds, currentTracks, currentGoal, currentAgents } = ctx;
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid backup object");
+        if (parsed.funds !== undefined && !Array.isArray(parsed.funds)) throw new Error("Invalid funds list");
+        if (!Array.isArray(parsed.rows)) throw new Error("Backup rows are missing or invalid");
+        if (parsed.tracks !== undefined && (!parsed.tracks || typeof parsed.tracks !== "object" || Array.isArray(parsed.tracks))) throw new Error("Invalid tracks");
+        if (parsed.agents !== undefined && !Array.isArray(parsed.agents)) throw new Error("Invalid agents list");
+        if (parsed.goalAmount !== undefined && (!Number.isFinite(Number(parsed.goalAmount)) || Number(parsed.goalAmount) <= 0)) throw new Error("Invalid goal amount");
+
+        const funds = parsed.funds && parsed.funds.length ? parsed.funds.map((f) => {
+          if (!f || typeof f !== "object" || typeof f.id !== "string" || !f.id.trim()) throw new Error("Invalid fund");
+          return sanitizeFund(f);
+        }) : defaultFunds.map(f => sanitizeFund(f));
+        if (new Set(funds.map(f => f.id)).size !== funds.length) throw new Error("Duplicate fund IDs");
+
+        const rows = parsed.rows.map((r) => {
+          if (!r || typeof r !== "object") throw new Error("Invalid row");
+          const vals = { ...(r.values && typeof r.values === "object" ? r.values : {}) };
+          funds.forEach(f => { if (!(f.id in vals)) vals[f.id] = null; });
+          return normalizeRow({ ...r, values: vals });
+        });
+        const trackSrc = parsed.tracks || currentTracks || {};
+        const tracks = {};
+        Object.keys(trackSrc).forEach((id) => {
+          const t = trackSrc[id];
+          if (!t || typeof t !== "object") throw new Error("Invalid track");
+          tracks[id] = {
+            name: typeof t.name === "string" ? t.name : "",
+            equityPct: Number.isFinite(Number(t.equityPct)) ? Math.max(0, Math.min(100, Number(t.equityPct))) : 50
+          };
+        });
+        const goalAmount = parsed.goalAmount !== undefined ? Number(parsed.goalAmount) : Number(currentGoal);
+        const agents = (parsed.agents || currentAgents || []).map(a => {
+          if (!a || typeof a !== "object") throw new Error("Invalid agent");
+          return { ...a };
+        });
+        return { funds, rows, tracks, goalAmount, agents };
+      }
+
+      return { HEB, FUND_TYPES, isNum, safeUrl, parseCommaInt, sanitizeFund, normalizeRow, computeMetrics, forecastGoal, validateBackup, monthKey };
+    })();
+
+  </script>
   <script>
-    // Full-Screen PIN Lock Logic (Default Code: 725797)
-    const DEFAULT_APP_PIN_CODE = "725797";
-    const APP_PIN_STORAGE_KEY = "personal_savings_pin_code_v1";
-    const PIN_SESSION_KEY = "personal_savings_pin_unlocked_v1";
+    const AUTO_BACKUPS_KEY = "investments_auto_backups_v1";
+    const LAST_EXPORT_KEY = "investments_last_export_v1";
+    const SNOOZE_KEY = "investments_backup_snooze_v1";
+    const BACKUP_MAX_DAYS = 30;
+    const DAY_MS = 86400000;
+    let autoSnapTimer = null;
+
+    // Full-Screen PIN Lock Logic (Default 4-Digit Code: 0000)
+    const DEFAULT_APP_PIN_CODE = "0000";
+    const APP_PIN_STORAGE_KEY = "friend_savings_pin_code_v1";
+    const PIN_SESSION_KEY = "friend_savings_pin_unlocked_v1";
     let currentPinEntry = "";
     let isAppUnlocked = false;
+    let pinFails = 0;
+    let pinLockedUntil = 0;
 
     function getAppPinCode() {
       try {
         const saved = localStorage.getItem(APP_PIN_STORAGE_KEY);
-        if (saved && /^\d{6}$/.test(saved)) return saved;
+        if (saved && /^\d{4}$/.test(saved)) return saved;
       } catch (e) {}
       return DEFAULT_APP_PIN_CODE;
     }
 
-    function saveAppPinCode(newPin, syncCloud = true) {
-      try { localStorage.setItem(APP_PIN_STORAGE_KEY, newPin); } catch (e) {}
-      if (syncCloud && typeof scheduleCloudPush === "function") scheduleCloudPush();
+    function saveAppPinCode(newPin) {
+      return writeLocalStorage(APP_PIN_STORAGE_KEY, newPin, "קוד הגישה");
     }
 
     function updatePinDots() {
       document.querySelectorAll("[data-pin-dot]").forEach((dot, idx) => {
         const filled = idx < currentPinEntry.length;
         dot.className = filled
-          ? "w-3.5 h-3.5 rounded-full border-2 border-[#1e3a5f] bg-[#1e3a5f] scale-110 transition-all"
-          : "w-3.5 h-3.5 rounded-full border-2 border-slate-300 bg-transparent transition-all";
+          ? "w-4 h-4 rounded-full border-2 border-[#1e3a5f] bg-[#1e3a5f] scale-110 transition-all"
+          : "w-4 h-4 rounded-full border-2 border-slate-300 bg-transparent transition-all";
       });
     }
 
@@ -792,6 +973,7 @@
       const wrapper = document.getElementById("protectedAppWrapper");
       if (overlay) overlay.classList.add("hidden");
       if (wrapper) wrapper.classList.remove("hidden");
+      if (typeof updateBackupReminder === "function") updateBackupReminder();
       requestAnimationFrame(() => {
         if (state.pnlChart) state.pnlChart.resize();
         if (state.allocChart) state.allocChart.resize();
@@ -813,16 +995,24 @@
     }
 
     function handlePinDigitInput(digit) {
-      if (isAppUnlocked || currentPinEntry.length >= 6) return;
+      if (isAppUnlocked || currentPinEntry.length >= 4) return;
       const errEl = document.getElementById("pinErrorMsg");
+      if (Date.now() < pinLockedUntil) {
+        if (errEl) errEl.textContent = `נחסם זמנית — נסה שוב בעוד ${Math.ceil((pinLockedUntil - Date.now()) / 1000)} שניות`;
+        return;
+      }
       if (errEl) errEl.textContent = "";
       currentPinEntry += String(digit);
       updatePinDots();
 
-      if (currentPinEntry.length === 6) {
+      if (currentPinEntry.length === 4) {
         if (currentPinEntry === getAppPinCode()) {
+          pinFails = 0;
           unlockAppScreen();
+          if (getAppPinCode() === DEFAULT_APP_PIN_CODE) setTimeout(() => showToast("מומלץ להחליף את קוד ברירת המחדל (0000) בתפריט"), 400);
         } else {
+          pinFails++;
+          if (pinFails >= 5) pinLockedUntil = Date.now() + 30000 * Math.min(pinFails - 4, 10);
           const card = document.getElementById("pinLockCard");
           if (errEl) errEl.textContent = "קוד שגוי — נסה שוב";
           if (card) {
@@ -874,32 +1064,79 @@
       const next = document.getElementById("newPinInput").value.trim();
       const conf = document.getElementById("confirmPinInput").value.trim();
 
+      if (Date.now() < pinLockedUntil) { showToast("נחסם זמנית — נסה שוב מאוחר יותר"); return; }
       if (curr !== getAppPinCode()) {
+        pinFails++;
+        if (pinFails >= 5) pinLockedUntil = Date.now() + 30000;
         showToast("הקוד הנוכחי שגוי");
         return;
       }
-      if (!/^\d{6}$/.test(next)) {
-        showToast("הקוד החדש חייב להכיל בדיוק 6 ספרות");
+      if (!/^\d{4}$/.test(next)) {
+        showToast("הקוד החדש חייב להכיל בדיוק 4 ספרות");
         return;
       }
       if (next !== conf) {
         showToast("אימות הקוד החדש אינו תואם");
         return;
       }
-      saveAppPinCode(next, true);
+      saveAppPinCode(next);
       changePinModal.classList.add("hidden");
       showToast("קוד הגישה עודכן בהצלחה!");
     });
 
-    const STORAGE_KEY = "personal_savings_tracker_v2";
-    const FUNDS_STORAGE_KEY = "personal_savings_funds_v1";
+    // Clean Empty Template Data (No Personal Info)
+    const STORAGE_KEY = "friend_savings_tracker_v1";
+    const FUNDS_STORAGE_KEY = "friend_savings_funds_v1";
+    const TRACKS_STORAGE_KEY = "friend_savings_tracks_v1";
+    const GOAL_STORAGE_KEY = "friend_savings_goal_v1";
+    const AGENTS_STORAGE_KEY = "friend_savings_agents_v1";
+
+    // Reliable local persistence: verify each write and never silently swallow errors.
+    let lastStorageErrorToastAt = 0;
+    function writeLocalStorage(key, value, label = "נתונים") {
+      try {
+        localStorage.setItem(key, value);
+        if (localStorage.getItem(key) !== value) throw new Error("Storage read-back verification failed");
+        return true;
+      } catch (err) {
+        console.error(`[Investment Tracker] Failed to save ${label} (${key})`, err);
+        const now = Date.now();
+        if (now - lastStorageErrorToastAt > 5000) {
+          lastStorageErrorToastAt = now;
+          const detail = err && (err.name === "QuotaExceededError" || err.code === 22)
+            ? "האחסון בדפדפן מלא"
+            : "הדפדפן חסם את האחסון";
+          if (typeof showToast === "function") {
+            showToast(`שגיאה בשמירת ${label}: ${detail}. ייצא גיבוי JSON מיד.`, { duration: 7000 });
+          } else {
+            alert(`שגיאה בשמירת ${label}: ${detail}. ייצא גיבוי JSON מיד.`);
+          }
+        }
+        return false;
+      }
+    }
+
+    function checkStorageAvailability() {
+      try {
+        const testKey = "friend_savings_storage_test_v1";
+        localStorage.setItem(testKey, "ok");
+        if (localStorage.getItem(testKey) !== "ok") throw new Error("Storage verification failed");
+        localStorage.removeItem(testKey);
+        return true;
+      } catch (err) {
+        console.error("[Investment Tracker] Browser storage is unavailable", err);
+        setTimeout(() => {
+          if (typeof showToast === "function") showToast("האחסון המקומי חסום. הנתונים לא יישמרו לאחר סגירת הדפדפן — יש לאפשר אחסון לאתר/לקובץ.", { duration: 9000 });
+        }, 500);
+        return false;
+      }
+    }
+
     const FUND_COLORS = ["#2563eb", "#dc2626", "#16a34a", "#9333ea", "#0891b2", "#d97706", "#db2777", "#4f46e5", "#0d9488", "#ea580c"];
     const DEFAULT_FUNDS = [
-      { id: "pension_comp", name: "קרן פנסיה מקיפה", provider: "פניקס", providerUrl: "https://www.fnx.co.il/", feeAcc: "0.11%", feeDep: "1.00%", initial: 791791, color: "#2563eb" },
-      { id: "pension_gen", name: "קרן פנסיה כללית", provider: "פניקס", providerUrl: "https://www.fnx.co.il/", feeAcc: "0.11%", feeDep: "1.00%", initial: 25672, color: "#dc2626" },
-      { id: "savings_pol", name: "פוליסת חיסכון טהור", provider: "פניקס", providerUrl: "https://www.fnx.co.il/", feeAcc: "0.50%", feeDep: "2.00%", initial: 826009, color: "#16a34a" },
-      { id: "hishtalmut", name: "קרן השתלמות", provider: "הראל", providerUrl: "https://www.harel-group.co.il/", feeAcc: "0.50%", feeDep: "—", initial: 440403, color: "#9333ea" },
-      { id: "gemel_inv", name: "קופת גמל להשקעה", provider: "ילין לפידות", providerUrl: "https://www.yl-invest.co.il/", feeAcc: "0.65%", feeDep: "—", initial: 186459, color: "#0891b2" }
+      { id: "pension", type: "pension", name: "קרן פנסיה", provider: "—", providerUrl: "", feeAcc: "—", feeDep: "—", initial: 0, color: "#2563eb" },
+      { id: "hishtalmut", type: "hishtalmut", name: "קרן השתלמות", provider: "—", providerUrl: "", feeAcc: "—", feeDep: "—", initial: 0, color: "#16a34a" },
+      { id: "gemel_inv", type: "gemel", name: "קופת גמל / חיסכון", provider: "—", providerUrl: "", feeAcc: "—", feeDep: "—", initial: 0, color: "#9333ea" }
     ];
 
     function escHtml(v) {
@@ -911,6 +1148,9 @@
         .replace(/'/g, "&#39;");
     }
 
+    function safeUrl(u) { return Core.safeUrl(u); }
+    function sanitizeFund(f) { return Core.sanitizeFund(f); }
+
     function escAttr(v) {
       return escHtml(v);
     }
@@ -920,15 +1160,14 @@
         const raw = localStorage.getItem(FUNDS_STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed.map(sanitizeFund);
         }
       } catch (e) {}
       return DEFAULT_FUNDS.map(f => ({ ...f }));
     }
 
     function saveFunds() {
-      try { localStorage.setItem(FUNDS_STORAGE_KEY, JSON.stringify(state.funds)); } catch (e) {}
-      scheduleCloudPush();
+      return writeLocalStorage(FUNDS_STORAGE_KEY, JSON.stringify(state.funds), "קופות");
     }
 
     const HEBREW_MONTHS = [
@@ -938,44 +1177,20 @@
 
     function buildDefaultRows() {
       const rows = [];
-      let m = 1; // February (0-indexed)
-      let y = 2026;
-      for (let i = 0; i < 35; i++) {
-        let values = { pension_comp: null, pension_gen: null, savings_pol: null, hishtalmut: null, gemel_inv: null };
-        let note = "";
-        if (y === 2026 && m === 1) {
-          values = { pension_comp: 745603, pension_gen: null, savings_pol: 810301, hishtalmut: 422697, gemel_inv: 185364 };
-          note = "יתרת פברואר 2026 (קרן פנסיה 745,603 ₪)";
-        } else if (y === 2026 && m === 2) {
-          values = { pension_comp: 723759, pension_gen: 14258, savings_pol: 788731, hishtalmut: 417018, gemel_inv: null };
-          note = "יתרת הפניקס 15.03.2026";
-        } else if (y === 2026 && m === 4) {
-          values = { pension_comp: 757868, pension_gen: 17016, savings_pol: 830402, hishtalmut: 467951, gemel_inv: null };
-          note = "יתרת הפניקס 03.05.2026";
-        } else if (y === 2026 && m === 5) {
-          values = { pension_comp: 804258, pension_gen: null, savings_pol: 860047, hishtalmut: 467951, gemel_inv: null };
-          note = "יתרת יוני 2026 (קרן פנסיה 804,258 ₪)";
-        } else if (y === 2026 && m === 6) {
-          values = { pension_comp: 794943, pension_gen: null, savings_pol: 836667, hishtalmut: 427203, gemel_inv: 186448 };
-          note = "יתרת יולי 2026 (קרן פנסיה 794,943 ₪)";
-        } else if (y === 2026 && m === 7) {
-          values = { pension_comp: 820808, pension_gen: null, savings_pol: 851619, hishtalmut: 434020, gemel_inv: 187887 };
-          note = "יתרת אוגוסט 2026 (קרן פנסיה 820,808 ₪)";
-        } else if (y === 2026 && m === 8) {
-          values = { pension_comp: 820808, pension_gen: null, savings_pol: 851619, hishtalmut: 440403, gemel_inv: null };
-          note = "יתרת ספטמבר 2026 (קרן פנסיה 820,808 ₪)";
-        } else if (y === 2026 && m === 9) {
-          values = { pension_comp: 791791, pension_gen: 25672, savings_pol: 826009, hishtalmut: 440403, gemel_inv: 186459 };
-          note = "יתרת אוקטובר 2026";
-        }
-        const hasInitialData = Object.values(values).some(v => typeof v === "number" && !Number.isNaN(v));
+      const now = new Date();
+      let m = 0; // Start from January of current year
+      let y = now.getFullYear();
+      for (let i = 0; i < 24; i++) {
+        const values = {};
+        DEFAULT_FUNDS.forEach(f => { values[f.id] = null; });
         rows.push({
+          flows: {},
           year: y,
           monthIndex: m,
           monthName: HEBREW_MONTHS[m],
           values,
-          note,
-          locked: hasInitialData
+          note: "",
+          locked: false
         });
         m++;
         if (m === 12) { m = 0; y++; }
@@ -983,15 +1198,7 @@
       return rows;
     }
 
-    function normalizeRowObject(r) {
-      const vals = (r && r.values && typeof r.values === "object") ? r.values : {};
-      const hasAny = Object.values(vals).some(v => typeof v === "number" && !Number.isNaN(v));
-      return {
-        ...r,
-        values: vals,
-        locked: typeof r?.locked === "boolean" ? r.locked : hasAny
-      };
-    }
+    function normalizeRowObject(r) { return Core.normalizeRow(r); }
 
     function loadState() {
       try {
@@ -1007,23 +1214,13 @@
     }
 
     function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.rows));
-      } catch (e) {}
-      scheduleCloudPush();
+      if (typeof scheduleAutoSnapshot === "function") scheduleAutoSnapshot();
+      return writeLocalStorage(STORAGE_KEY, JSON.stringify(state.rows), "הנתונים החודשיים");
     }
 
-    const TRACKS_STORAGE_KEY = "personal_savings_tracks_v2";
-    const GOAL_STORAGE_KEY = "personal_savings_goal_v1";
-
     function loadTracks() {
-      const defaults = {
-        pension_comp: { name: "", equityPct: 50 },
-        pension_gen: { name: "", equityPct: 50 },
-        savings_pol: { name: "", equityPct: 50 },
-        hishtalmut: { name: "", equityPct: 50 },
-        gemel_inv: { name: "", equityPct: 50 }
-      };
+      const defaults = {};
+      DEFAULT_FUNDS.forEach(f => { defaults[f.id] = { name: "", equityPct: 50 }; });
       try {
         const raw = localStorage.getItem(TRACKS_STORAGE_KEY);
         if (raw) {
@@ -1044,8 +1241,7 @@
     }
 
     function saveTracks() {
-      try { localStorage.setItem(TRACKS_STORAGE_KEY, JSON.stringify(state.tracks)); } catch (e) {}
-      scheduleCloudPush();
+      return writeLocalStorage(TRACKS_STORAGE_KEY, JSON.stringify(state.tracks), "מסלולי השקעה");
     }
 
     function loadGoal() {
@@ -1053,12 +1249,11 @@
         const raw = localStorage.getItem(GOAL_STORAGE_KEY);
         if (raw && !Number.isNaN(Number(raw)) && Number(raw) > 0) return Number(raw);
       } catch (e) {}
-      return 3000000;
+      return 1000000;
     }
 
     function saveGoal() {
-      try { localStorage.setItem(GOAL_STORAGE_KEY, String(state.goalAmount)); } catch (e) {}
-      scheduleCloudPush();
+      return writeLocalStorage(GOAL_STORAGE_KEY, String(state.goalAmount), "יעד פיננסי");
     }
 
     const state = {
@@ -1084,7 +1279,6 @@
     const undoStack = [];
     const redoStack = [];
     let isApplyingHistory = false;
-    let lastUndoableActionId = null;
 
     function cloneSnapshot() {
       return {
@@ -1103,7 +1297,7 @@
         undoBtn.disabled = undoStack.length === 0;
         undoBtn.title = undoStack.length > 0
           ? `בטל: ${undoStack[undoStack.length - 1].label} (Ctrl+Z)`
-          : "אין פעולות לביטול (בצע שינוי כלשהו ואז לחץ בטל)";
+          : "אין פעולות לביטול";
       }
       if (redoBtn) {
         redoBtn.disabled = redoStack.length === 0;
@@ -1115,7 +1309,7 @@
 
     function recordAction(label, beforeSnapshot, options = {}) {
       if (isApplyingHistory) return;
-      const { coalesceKey = null, coalesceWindowMs = 1500, offerToastUndo = false } = options;
+      const { coalesceKey = null, coalesceWindowMs = 1500 } = options;
       const now = Date.now();
       const afterSnapshot = cloneSnapshot();
       const top = undoStack.length > 0 ? undoStack[undoStack.length - 1] : null;
@@ -1139,7 +1333,6 @@
       undoStack.push(entry);
       if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
       redoStack.length = 0;
-      lastUndoableActionId = offerToastUndo ? entry.id : null;
       updateHistoryButtons();
     }
 
@@ -1176,18 +1369,16 @@
       } finally {
         isApplyingHistory = false;
       }
-      scheduleCloudPush();
     }
 
     function undoLastAction() {
       if (undoStack.length === 0) {
-        showToast("אין פעולה לביטול — בצע שינוי כלשהו ואז תוכל לשחזר");
+        showToast("אין פעולה לביטול");
         return;
       }
       const entry = undoStack.pop();
       redoStack.push(entry);
       applySnapshot(entry.before);
-      lastUndoableActionId = null;
       updateHistoryButtons();
       showToast(`שוחזר: ${entry.label}`);
     }
@@ -1200,7 +1391,6 @@
       const entry = redoStack.pop();
       undoStack.push(entry);
       applySnapshot(entry.after);
-      lastUndoableActionId = null;
       updateHistoryButtons();
       showToast(`בוצע שוב: ${entry.label}`);
     }
@@ -1210,17 +1400,11 @@
       return Math.round(num).toLocaleString("en-US");
     }
 
-    function parseCommaInt(str) {
-      const cleaned = String(str || "").replace(/[^\d.]/g, "");
-      if (cleaned === "" || cleaned === ".") return null;
-      const parts = cleaned.split(".");
-      const normalized = parts.length > 1 ? `${parts[0]}.${parts.slice(1).join("")}` : parts[0];
-      const num = Number(normalized);
-      return Number.isNaN(num) ? null : Math.round(num);
-    }
+    function parseCommaInt(str) { return Core.parseCommaInt(str); }
 
     function applyLiveCommaFormat(el) {
       const oldVal = el.value;
+      if (/^\s*[-\u2212\u2013]\s*$/.test(oldVal)) return null;
       const selEnd = el.selectionEnd ?? oldVal.length;
       const digitsAfter = oldVal.slice(selEnd).replace(/[^\d]/g, "").length;
       const num = parseCommaInt(oldVal);
@@ -1260,47 +1444,7 @@
     }
 
     function computeMetrics() {
-      const computed = [];
-      let baseTotal = null;
-      let lastKnownTotal = null;
-      const lastKnownFund = {};
-
-      for (let i = 0; i < state.rows.length; i++) {
-        const row = state.rows[i];
-        if (!row.values || typeof row.values !== "object") row.values = {};
-        const hasAny = state.funds.some(f => typeof row.values[f.id] === "number" && !Number.isNaN(row.values[f.id]));
-        const total = hasAny ? state.funds.reduce((sum, f) => sum + (Number(row.values[f.id]) || 0), 0) : null;
-        if (baseTotal === null && total !== null) baseTotal = total;
-
-        const prevTotal = lastKnownTotal;
-        const momDiff = (total !== null && prevTotal !== null) ? (total - prevTotal) : null;
-        const momPct = (momDiff !== null && prevTotal > 0) ? (momDiff / prevTotal) : null;
-        const cumDiff = (total !== null && baseTotal !== null) ? (total - baseTotal) : null;
-
-        const fundDiffs = {};
-        state.funds.forEach(f => {
-          const currVal = row.values[f.id];
-          const prevVal = lastKnownFund[f.id];
-          if (typeof currVal === "number" && !Number.isNaN(currVal)) {
-            fundDiffs[f.id] = (typeof prevVal === "number") ? (currVal - prevVal) : null;
-            lastKnownFund[f.id] = currVal;
-          } else {
-            fundDiffs[f.id] = null;
-          }
-        });
-
-        if (total !== null) lastKnownTotal = total;
-
-        computed.push({
-          ...row,
-          total,
-          momDiff,
-          momPct,
-          cumDiff,
-          fundDiffs
-        });
-      }
-      return computed;
+      return Core.computeMetrics(state.funds, state.rows);
     }
 
     function diffClass(val) {
@@ -1312,7 +1456,7 @@
       const populated = computed.filter(r => r.total !== null);
       const latest = populated.length > 0 ? populated[populated.length - 1] : computed[0];
 
-      document.getElementById("kpiTotal").textContent = formatNIS(latest.total);
+      document.getElementById("kpiTotal").textContent = populated.length > 0 ? formatNIS(latest.total) : "0 ₪";
       document.getElementById("kpiLatestMonth").textContent = populated.length > 0
         ? `נכון ל${latest.monthName} ${latest.year}`
         : "טרם הוזנו נתונים";
@@ -1351,8 +1495,8 @@
 
         html += `
           <tr class="hover:bg-slate-50">
-            <td class="px-4 py-3.5 font-semibold text-slate-800">${escHtml(f.name)}</td>
-            <td class="px-4 py-3.5">${f.providerUrl ? `<a href="${escAttr(f.providerUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-semibold text-[#2b6cb0] hover:text-[#1e3a5f] hover:underline">${escHtml(f.provider)} <span class="text-[11px]">↗</span></a>` : `<span class="text-slate-600">${escHtml(f.provider || "—")}</span>`}</td>
+            <td class="px-4 py-3.5 font-semibold text-slate-800">${escHtml(f.name)}<div class="text-[11px] font-normal text-slate-500">${escHtml(Core.FUND_TYPES[f.type] || "")}</div></td>
+            <td class="px-4 py-3.5">${f.providerUrl ? `<a href="${escAttr(safeUrl(f.providerUrl))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-semibold text-[#2b6cb0] hover:text-[#1e3a5f] hover:underline">${escHtml(f.provider)} <span class="text-[11px]">↗</span></a>` : `<span class="text-slate-600">${escHtml(f.provider || "—")}</span>`}</td>
             <td class="px-4 py-2.5">
               <input type="text" data-track-name="${escAttr(f.id)}" value="${escAttr(trackObj.name || "")}" placeholder="הזן מסלול..."
                 class="track-name-input flat-input w-36 px-3 py-1.5 text-xs font-medium text-slate-800" />
@@ -1384,7 +1528,7 @@
           <td class="px-4 py-3.5 tabular-nums">${formatNIS(initSum)}</td>
           <td class="px-4 py-3.5 text-[#1e3a5f] tabular-nums">${formatNIS(latestTotal)}</td>
           <td class="px-4 py-3.5 tabular-nums ${diffClass(totalDiff)}">${formatNIS(totalDiff, true)}</td>
-          <td class="px-4 py-3.5 tabular-nums">100.0%</td>
+          <td class="px-4 py-3.5 tabular-nums">${latestTotal > 0 ? "100.0%" : "0.0%"}</td>
         </tr>
       `;
       tbody.innerHTML = html;
@@ -1425,6 +1569,316 @@
       });
     }
 
+    function getDefaultQuickEntryTarget() {
+      let lastPopIdx = -1;
+      state.rows.forEach((row, idx) => {
+        const vals = (row && row.values && typeof row.values === "object") ? row.values : {};
+        const hasAny = state.funds.some(f => typeof vals[f.id] === "number" && !Number.isNaN(vals[f.id]));
+        if (hasAny) lastPopIdx = idx;
+      });
+      if (lastPopIdx >= 0 && lastPopIdx + 1 < state.rows.length) {
+        const nextRow = state.rows[lastPopIdx + 1];
+        return { year: nextRow.year, monthIndex: nextRow.monthIndex };
+      }
+      if (state.rows.length > 0) {
+        const first = state.rows[0];
+        return { year: first.year, monthIndex: first.monthIndex };
+      }
+      const now = new Date();
+      return { year: now.getFullYear(), monthIndex: now.getMonth() };
+    }
+
+    function initQuickEntryTarget(forceReset = false) {
+      if (forceReset || state.qeSelectedYear === null || state.qeSelectedMonth === null) {
+        const target = getDefaultQuickEntryTarget();
+        state.qeSelectedYear = target.year;
+        state.qeSelectedMonth = target.monthIndex;
+      }
+    }
+
+    function renderQuickEntryForm() {
+      initQuickEntryTarget(false);
+      const monthSel = document.getElementById("qeMonth");
+      const yearSel = document.getElementById("qeYear");
+      const grid = document.getElementById("qeFundsGrid");
+      const noteEl = document.getElementById("qeNote");
+      if (!monthSel || !yearSel || !grid || !noteEl) return;
+
+      monthSel.innerHTML = HEBREW_MONTHS.map((mName, idx) =>
+        `<option value="${idx}" ${idx === state.qeSelectedMonth ? "selected" : ""}>${mName}</option>`
+      ).join("");
+
+      const yearsSet = new Set(state.rows.map(r => r.year));
+      const maxY = Math.max(...yearsSet, state.qeSelectedYear, new Date().getFullYear());
+      const minY = Math.min(...yearsSet, state.qeSelectedYear);
+      const yearOpts = [];
+      for (let y = minY; y <= maxY + 1; y++) {
+        yearOpts.push(`<option value="${y}" ${y === state.qeSelectedYear ? "selected" : ""}>${y}</option>`);
+      }
+      yearSel.innerHTML = yearOpts.join("");
+
+      const existingRow = state.rows.find(r => r.year === state.qeSelectedYear && r.monthIndex === state.qeSelectedMonth);
+      const existingVals = (existingRow && existingRow.values && typeof existingRow.values === "object") ? existingRow.values : {};
+      const existingFlows = (existingRow && existingRow.flows && typeof existingRow.flows === "object") ? existingRow.flows : {};
+      const flowDisplay = (v) => (typeof v === "number" && Number.isFinite(v) && v !== 0) ? formatCommaInt(v) : "";
+      const isLocked = Boolean(existingRow && existingRow.locked);
+
+      const quickLockBtn = document.getElementById("btnQuickLockToggle");
+      if (quickLockBtn) {
+        quickLockBtn.classList.toggle("hidden", !isLocked);
+      }
+
+      grid.innerHTML = state.funds.map(f => {
+        const v = existingVals[f.id];
+        const displayVal = (typeof v === "number" && !Number.isNaN(v)) ? formatCommaInt(v) : "";
+        return `
+          <div class="flat-tonal-card px-3 py-2 ${isLocked ? "opacity-75" : ""}">
+            <label class="block text-[11px] font-semibold text-slate-700 mb-1 truncate" title="${escAttr(f.name)}">${escHtml(f.name)}</label>
+            <div class="relative">
+              <input type="text" inputmode="numeric" dir="ltr" data-qe-fund="${escAttr(f.id)}" value="${displayVal}" placeholder="יתרה..." ${isLocked ? "disabled" : ""}
+                class="qe-fund-input flat-input w-full pl-6 pr-2.5 py-1.5 text-right text-xs font-bold tabular-nums ${isLocked ? "bg-slate-100 text-slate-500 cursor-not-allowed" : ""}" />
+              <span class="absolute left-2 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400 pointer-events-none">₪</span>
+            </div>
+            <div class="relative mt-1.5">
+              <input type="text" inputmode="text" dir="ltr" data-qe-flow="${escAttr(f.id)}" value="${flowDisplay(existingFlows[f.id])}" placeholder="הפקדה (+) / משיכה (−)" aria-label="הפקדה או משיכה נטו — ${escAttr(f.name)}" ${isLocked ? "disabled" : ""}
+                class="qe-flow-input flat-input w-full pl-6 pr-2.5 py-1 text-right text-[11px] font-semibold tabular-nums text-slate-600 ${isLocked ? "bg-slate-100 text-slate-500 cursor-not-allowed" : ""}" />
+              <span class="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400 pointer-events-none">±₪</span>
+            </div>
+          </div>`;
+      }).join("");
+
+      noteEl.value = existingRow ? (existingRow.note || "") : "";
+      noteEl.disabled = isLocked;
+      noteEl.classList.toggle("bg-slate-100", isLocked);
+      noteEl.classList.toggle("cursor-not-allowed", isLocked);
+
+      const copyPrevBtn = document.getElementById("btnQuickCopyPrev");
+      const quickSaveBtn = document.getElementById("btnQuickSave");
+      if (copyPrevBtn) copyPrevBtn.disabled = isLocked;
+      if (quickSaveBtn) quickSaveBtn.disabled = isLocked;
+
+      grid.querySelectorAll(".qe-fund-input, .qe-flow-input").forEach(inp => {
+        inp.addEventListener("input", (e) => {
+          applyLiveCommaFormat(e.target);
+        });
+      });
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderMonthlyTable(computed) {
+      const thead = document.getElementById("monthlyTableHead");
+      if (thead) {
+        thead.innerHTML = `<tr>
+          <th class="px-3 py-3.5 font-semibold sticky-col-year whitespace-nowrap">שנה</th>
+          <th class="px-3 py-3.5 font-semibold sticky-col-month whitespace-nowrap">חודש</th>
+          <th class="px-2.5 py-3.5 font-semibold text-center whitespace-nowrap" title="נעילת שורה למניעת שינוי בטעות">נעילה</th>
+          ${state.funds.map(f => `<th class="px-3 py-3.5 font-semibold whitespace-nowrap">${escHtml(f.name)}</th>`).join("")}
+          ${state.funds.map(f => `<th class="px-3 py-3.5 font-semibold whitespace-nowrap bg-[#274b78]" title="הפקדה (+) או משיכה (−) החודש">הפקדה: ${escHtml(f.name)}</th>`).join("")}
+          <th class="px-3 py-3.5 font-semibold bg-[#2b6cb0] whitespace-nowrap">סה"כ תיק</th>
+          <th class="px-3 py-3.5 font-semibold bg-[#2b6cb0] whitespace-nowrap" title="שינוי יתרה פחות הפקדות/משיכות">רווח אמיתי מחודש קודם</th>
+          <th class="px-3 py-3.5 font-semibold bg-[#2b6cb0] whitespace-nowrap">תשואה (%)</th>
+          <th class="px-3 py-3.5 font-semibold bg-[#2b6cb0] whitespace-nowrap">רווח מצטבר (₪)</th>
+          <th class="px-3 py-3.5 font-semibold whitespace-nowrap">הערות</th>
+        </tr>`;
+      }
+
+      let lastPopIdx = -1;
+      computed.forEach((r, i) => { if (r.total !== null) lastPopIdx = i; });
+      const maxVisibleIdx = lastPopIdx >= 0 ? Math.min(computed.length - 1, lastPopIdx + 1) : Math.min(computed.length - 1, 2);
+
+      let indexed = computed.map((row, origIdx) => ({ row, origIdx }));
+      if (state.hideEmptyFuture) {
+        indexed = indexed.filter(item => item.origIdx <= maxVisibleIdx);
+      }
+
+      const availableYears = [...new Set(indexed.map(item => item.row.year))].sort((a, b) => b - a);
+      if (state.monthlyYearFilter !== "all" && !availableYears.includes(Number(state.monthlyYearFilter))) {
+        state.monthlyYearFilter = "all";
+      }
+      const yearBar = document.getElementById("yearFilterBar");
+      if (yearBar) {
+        const pillCls = (active) => active
+          ? "px-3.5 py-1 flat-pill text-xs font-semibold bg-[#1e3a5f] text-white transition"
+          : "px-3.5 py-1 flat-pill text-xs font-semibold bg-white hover:bg-slate-200 text-slate-700 border border-slate-300 transition";
+        yearBar.innerHTML = `
+          <span class="text-xs font-semibold text-slate-500 ml-1">שנה:</span>
+          <button type="button" data-year-filter="all" class="${pillCls(state.monthlyYearFilter === "all")}">הכול</button>
+          ${availableYears.map(y => `<button type="button" data-year-filter="${y}" class="${pillCls(String(state.monthlyYearFilter) === String(y))}">${y}</button>`).join("")}
+        `;
+        yearBar.querySelectorAll("[data-year-filter]").forEach(btn => {
+          btn.addEventListener("click", (e) => {
+            state.monthlyYearFilter = e.currentTarget.dataset.yearFilter;
+            renderMonthlyTable(computeMetrics());
+          });
+        });
+      }
+
+      if (state.monthlyYearFilter !== "all") {
+        indexed = indexed.filter(item => String(item.row.year) === String(state.monthlyYearFilter));
+      }
+      indexed.sort((a, b) => state.monthlySortOrder === "desc" ? (b.origIdx - a.origIdx) : (a.origIdx - b.origIdx));
+
+      const sortText = document.getElementById("sortOrderText");
+      if (sortText) sortText.textContent = state.monthlySortOrder === "desc" ? "מיון: מהחדש לישן" : "מיון: מהישן לחדש";
+      const hideChk = document.getElementById("chkHideFutureEmpty");
+      if (hideChk) hideChk.checked = state.hideEmptyFuture;
+
+      const tbody = document.getElementById("monthlyTableBody");
+      let html = "";
+      indexed.forEach(({ row, origIdx }) => {
+        if (!row.values || typeof row.values !== "object") row.values = {};
+        const isLocked = Boolean(row.locked);
+        const lockBtnCls = isLocked
+          ? "bg-amber-50 text-amber-700 border-amber-300 hover:bg-amber-100"
+          : "bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200 hover:text-slate-700";
+        const lockTitle = isLocked
+          ? "החודש נעול למניעת שינוי בטעות — לחץ לפתיחה לעריכה"
+          : "החודש פתוח לעריכה — לחץ לנעילה";
+        const lockIcon = isLocked ? "lock" : "unlock";
+
+        html += `<tr class="hover:bg-slate-50 ${isLocked ? "bg-slate-50/60" : ""}">
+          <td data-label="שנה" class="px-3 py-2.5 font-semibold text-slate-700 sticky-col-year tabular-nums whitespace-nowrap">${row.year}</td>
+          <td data-label="חודש" class="px-3 py-2.5 font-semibold text-slate-700 sticky-col-month whitespace-nowrap">${escHtml(row.monthName)}</td>
+          <td data-label="נעילה" class="px-2 py-2 text-center bg-slate-50 whitespace-nowrap">
+            <button type="button" data-toggle-lock="${origIdx}" title="${lockTitle}" aria-label="${lockTitle}"
+              class="row-lock-btn inline-flex items-center justify-center w-8 h-8 flat-pill border transition ${lockBtnCls}">
+              <i data-lucide="${lockIcon}" class="w-4 h-4"></i>
+            </button>
+          </td>`;
+
+        state.funds.forEach(f => {
+          const v = row.values[f.id];
+          const displayVal = (typeof v === "number" && !Number.isNaN(v)) ? formatCommaInt(v) : "";
+          html += `
+            <td data-label="${escAttr(f.name)}" class="px-2.5 py-2 ${isLocked ? "bg-slate-50/70" : "bg-white"}">
+              <div class="relative w-40">
+                <input type="text" inputmode="numeric" dir="ltr" data-row="${origIdx}" data-fund="${escAttr(f.id)}"
+                  value="${displayVal}" placeholder="${isLocked ? "נעול" : "הזן סכום"}" ${isLocked ? "disabled" : ""}
+                  class="monthly-input flat-input w-full pl-6 pr-3 py-1.5 text-right text-sm font-medium tabular-nums ${isLocked ? "bg-slate-100 text-slate-600 border-slate-200 cursor-not-allowed opacity-85" : ""}" />
+                <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 pointer-events-none">₪</span>
+              </div>
+            </td>`;
+        });
+
+        state.funds.forEach(f => {
+          const fv = row.flows && row.flows[f.id];
+          const flowVal = (typeof fv === "number" && Number.isFinite(fv) && fv !== 0) ? formatCommaInt(fv) : "";
+          html += `
+            <td data-label="הפקדה: ${escAttr(f.name)}" class="px-2.5 py-2 ${isLocked ? "bg-slate-50/70" : "bg-white"}">
+              <div class="relative w-40">
+                <input type="text" inputmode="text" dir="ltr" data-row="${origIdx}" data-flow-fund="${escAttr(f.id)}"
+                  value="${flowVal}" placeholder="${isLocked ? "נעול" : "± הפקדה"}" aria-label="הפקדה או משיכה — ${escAttr(f.name)}" ${isLocked ? "disabled" : ""}
+                  class="monthly-flow-input flat-input w-full pl-6 pr-3 py-1.5 text-right text-sm font-medium tabular-nums text-slate-700 ${isLocked ? "bg-slate-100 text-slate-600 border-slate-200 cursor-not-allowed opacity-85" : ""}" />
+                <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 pointer-events-none">±₪</span>
+              </div>
+            </td>`;
+        });
+
+        html += `
+          <td data-label="סה״כ תיק" class="px-3 py-2.5 font-bold text-[#1e3a5f] bg-slate-100 whitespace-nowrap tabular-nums" data-cell="total-${origIdx}">${formatNIS(row.total)}</td>
+          <td data-label="רווח אמיתי" class="px-3 py-2.5 whitespace-nowrap tabular-nums ${diffClass(row.momDiff)}" data-cell="mom-${origIdx}">${formatNIS(row.momDiff, true)}</td>
+          <td data-label="תשואה" class="px-3 py-2.5 whitespace-nowrap tabular-nums ${diffClass(row.momPct)}" data-cell="pct-${origIdx}">${formatPct(row.momPct)}</td>
+          <td data-label="רווח מצטבר" class="px-3 py-2.5 whitespace-nowrap tabular-nums ${diffClass(row.cumDiff)}" data-cell="cum-${origIdx}">${formatNIS(row.cumDiff, true)}</td>
+          <td data-label="הערות" class="px-2.5 py-2 ${isLocked ? "bg-slate-50/70" : "bg-white"}">
+            <input type="text" data-row="${origIdx}" data-note="1" value="${escAttr(row.note || "")}" placeholder="${isLocked ? "" : "הערה..."}" ${isLocked ? "disabled" : ""}
+              class="note-input flat-input w-40 px-3 py-1.5 text-xs ${isLocked ? "bg-slate-100 text-slate-600 border-slate-200 cursor-not-allowed opacity-85" : ""}" />
+          </td>
+        </tr>`;
+      });
+      tbody.innerHTML = html;
+      if (window.lucide) lucide.createIcons();
+
+      const scrollWrap = document.getElementById("monthlyTableScrollWrap");
+      if (scrollWrap) {
+        scrollWrap.scrollLeft = 0;
+      }
+
+      tbody.querySelectorAll(".row-lock-btn").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          const beforeSnap = cloneSnapshot();
+          const rIdx = Number(e.currentTarget.dataset.toggleLock);
+          const targetRow = state.rows[rIdx];
+          if (!targetRow) return;
+          targetRow.locked = !targetRow.locked;
+          saveState();
+          recordAction(
+            `${targetRow.locked ? "נעילת" : "פתיחת"} חודש ${targetRow.monthName} ${targetRow.year}`,
+            beforeSnap
+          );
+          renderMonthlyTable(computeMetrics());
+          if (targetRow.year === state.qeSelectedYear && targetRow.monthIndex === state.qeSelectedMonth) {
+            renderQuickEntryForm();
+          }
+          showToast(
+            targetRow.locked
+              ? `החודש ${targetRow.monthName} ${targetRow.year} ננעל למניעת שינוי בטעות`
+              : `החודש ${targetRow.monthName} ${targetRow.year} נפתח לעריכה`,
+            { showUndo: true }
+          );
+        });
+      });
+
+      tbody.querySelectorAll(".monthly-input").forEach(inp => {
+        inp.addEventListener("input", (e) => {
+          const rIdx = Number(e.target.dataset.row);
+          if (state.rows[rIdx]?.locked) return;
+          const beforeSnap = cloneSnapshot();
+          const fId = e.target.dataset.fund;
+          const num = applyLiveCommaFormat(e.target);
+          state.rows[rIdx].values[fId] = num;
+          saveState();
+          recordAction(`הזנת יתרה (${state.rows[rIdx].monthName} ${state.rows[rIdx].year})`, beforeSnap, {
+            coalesceKey: `cell-${rIdx}-${fId}`,
+            coalesceWindowMs: 1200
+          });
+          refreshCalculatedViews();
+          if (state.rows[rIdx].year === state.qeSelectedYear && state.rows[rIdx].monthIndex === state.qeSelectedMonth) {
+            renderQuickEntryForm();
+          }
+        });
+      });
+
+      tbody.querySelectorAll(".monthly-flow-input").forEach(inp => {
+        inp.addEventListener("input", (e) => {
+          const rIdx = Number(e.target.dataset.row);
+          if (state.rows[rIdx]?.locked) return;
+          const beforeSnap = cloneSnapshot();
+          const fId = e.target.dataset.flowFund;
+          const num = applyLiveCommaFormat(e.target);
+          if (!state.rows[rIdx].flows || typeof state.rows[rIdx].flows !== "object") state.rows[rIdx].flows = {};
+          if (typeof num === "number" && num !== 0) state.rows[rIdx].flows[fId] = num;
+          else delete state.rows[rIdx].flows[fId];
+          saveState();
+          recordAction(`הזנת הפקדה (${state.rows[rIdx].monthName} ${state.rows[rIdx].year})`, beforeSnap, {
+            coalesceKey: `flow-${rIdx}-${fId}`,
+            coalesceWindowMs: 1200
+          });
+          refreshCalculatedViews();
+          if (state.rows[rIdx].year === state.qeSelectedYear && state.rows[rIdx].monthIndex === state.qeSelectedMonth) {
+            renderQuickEntryForm();
+          }
+        });
+      });
+
+      tbody.querySelectorAll(".note-input").forEach(inp => {
+        inp.addEventListener("input", (e) => {
+          const rIdx = Number(e.target.dataset.row);
+          if (state.rows[rIdx]?.locked) return;
+          const beforeSnap = cloneSnapshot();
+          state.rows[rIdx].note = e.target.value;
+          saveState();
+          recordAction(`עדכון הערה (${state.rows[rIdx].monthName} ${state.rows[rIdx].year})`, beforeSnap, {
+            coalesceKey: `note-${rIdx}`,
+            coalesceWindowMs: 1200
+          });
+          if (state.rows[rIdx].year === state.qeSelectedYear && state.rows[rIdx].monthIndex === state.qeSelectedMonth) {
+            const noteEl = document.getElementById("qeNote");
+            if (noteEl) noteEl.value = e.target.value;
+          }
+        });
+      });
+    }
+
     function getChartTheme() {
       return {
         tickColor: "#475569",
@@ -1437,6 +1891,7 @@
     }
 
     function renderCharts(computed) {
+      if (typeof Chart === "undefined") { noteChartsUnavailable(); return; }
       const populated = computed.filter(r => r.total !== null);
       const latest = populated.length > 0 ? populated[populated.length - 1] : computed[0];
       const theme = getChartTheme();
@@ -1454,11 +1909,11 @@
       let chartType = "bar";
 
       if (state.chartMode === "mom") {
-        seriesLabel = "רווח / הפסד מחודש קודם (₪)";
+        seriesLabel = "רווח אמיתי מחודש קודם (₪)";
         dataSeries = chartRows.map(r => r.momDiff ?? 0);
         bgColors = dataSeries.map(v => v > 0 ? "#16a34a" : v < 0 ? "#dc2626" : "#94a3b8");
       } else if (state.chartMode === "cum") {
-        seriesLabel = "רווח / הפסד מצטבר (₪)";
+        seriesLabel = "רווח אמיתי מצטבר (₪)";
         dataSeries = chartRows.map(r => r.cumDiff ?? 0);
         bgColors = dataSeries.map(v => v >= 0 ? "#2563eb" : "#dc2626");
       } else {
@@ -1514,13 +1969,14 @@
 
       if (state.allocChart) state.allocChart.destroy();
       const ctxAlloc = document.getElementById("allocChart").getContext("2d");
+      const hasData = (latest.total || 0) > 0;
       state.allocChart = new Chart(ctxAlloc, {
         type: "doughnut",
         data: {
-          labels: state.funds.map(f => f.name),
+          labels: hasData ? state.funds.map(f => f.name) : ["ממתין להזנת נתונים"],
           datasets: [{
-            data: state.funds.map(f => Number(latest.values[f.id]) || 0),
-            backgroundColor: state.funds.map(f => f.color),
+            data: hasData ? state.funds.map(f => Number(latest.values[f.id]) || 0) : [1],
+            backgroundColor: hasData ? state.funds.map(f => f.color) : ["#cbd5e1"],
             borderWidth: 2,
             borderColor: theme.doughnutBorder
           }]
@@ -1537,6 +1993,7 @@
             tooltip: {
               callbacks: {
                 label: (ctx) => {
+                  if (!hasData) return "הזן יתרות במעקב החודשי";
                   const val = ctx.parsed;
                   const pct = latest.total > 0 ? ((val / latest.total) * 100).toFixed(1) : "0.0";
                   return `${ctx.label}: ${formatNIS(val)} (${pct}%)`;
@@ -1551,7 +2008,14 @@
       renderGoalCard(computed);
     }
 
+    function noteChartsUnavailable() {
+      if (window._chartWarned) return;
+      window._chartWarned = true;
+      showToast("ספריית הגרפים לא נטענה (אין אינטרנט?) — הגרפים מושבתים, שאר הנתונים זמינים");
+    }
+
     function renderRiskChart(computed) {
+      if (typeof Chart === "undefined") { noteChartsUnavailable(); return; }
       const populated = computed.filter(r => r.total !== null);
       const latest = populated.length > 0 ? populated[populated.length - 1] : computed[0];
       const theme = getChartTheme();
@@ -1564,16 +2028,17 @@
       const labels = Object.keys(byProvider);
       const values = labels.map(k => byProvider[k]);
       const total = values.reduce((a, b) => a + b, 0);
+      const hasData = total > 0;
 
       if (state.riskChart) state.riskChart.destroy();
       const ctxRisk = document.getElementById("riskChart").getContext("2d");
       state.riskChart = new Chart(ctxRisk, {
         type: "doughnut",
         data: {
-          labels,
+          labels: hasData ? labels : ["ממתין להזנת נתונים"],
           datasets: [{
-            data: values,
-            backgroundColor: ["#1e3a5f", "#9333ea", "#0891b2", "#16a34a", "#d97706", "#db2777", "#4f46e5", "#0d9488"],
+            data: hasData ? values : [1],
+            backgroundColor: hasData ? ["#1e3a5f", "#9333ea", "#0891b2", "#16a34a", "#d97706", "#db2777", "#4f46e5", "#0d9488"] : ["#cbd5e1"],
             borderWidth: 2,
             borderColor: theme.doughnutBorder
           }]
@@ -1590,6 +2055,7 @@
             tooltip: {
               callbacks: {
                 label: (ctx) => {
+                  if (!hasData) return "הזן יתרות במעקב החודשי";
                   const pct = total > 0 ? ((ctx.parsed / total) * 100).toFixed(1) : "0.0";
                   return `${ctx.label}: ${formatNIS(ctx.parsed)} (${pct}%)`;
                 }
@@ -1598,6 +2064,14 @@
           }
         }
       });
+    }
+
+    function fmtMonthsHe(m) {
+      if (m === null || m === undefined) return "לא ניתן להגיע ביעד בקצב הנוכחי";
+      if (m === 0) return "היעד הושג";
+      const yrs = Math.floor(m / 12), mos = m % 12;
+      if (yrs > 0) return `כ-${yrs} שנים${mos ? ` ו-${mos} חודשים` : ""}`;
+      return `כ-${m} חודשים`;
     }
 
     function renderGoalCard(computed) {
@@ -1618,26 +2092,20 @@
 
       const avgEl = document.getElementById("goalAvgGrowth");
       const etaEl = document.getElementById("goalEtaText");
+      const scEl = document.getElementById("goalScenarios");
+      if (scEl) scEl.textContent = "";
 
-      if (populated.length <= 1) {
+      const fc = Core.forecastGoal(computed, goal);
+      if (!fc) {
         avgEl.textContent = "ממתין לחודש נוסף";
-        etaEl.textContent = "הזן נתוני חודש נוסף לחישוב";
-      } else {
-        const diffs = populated.slice(1).map(r => r.momDiff || 0);
-        const avgMonthly = diffs.reduce((a, b) => a + b, 0) / diffs.length;
-        avgEl.textContent = `${formatNIS(avgMonthly, true)} / חודש`;
-        if (remaining === 0) {
-          etaEl.textContent = "היעד הושג";
-        } else if (avgMonthly <= 0) {
-          etaEl.textContent = "קצב חיובי נדרש לתחזית";
-        } else {
-          const monthsNeeded = Math.ceil(remaining / avgMonthly);
-          const yrs = Math.floor(monthsNeeded / 12);
-          const mos = monthsNeeded % 12;
-          etaEl.textContent = yrs > 0
-            ? `כ-${yrs} שנים ו-${mos} חודשים (${monthsNeeded} חודשים)`
-            : `כ-${monthsNeeded} חודשים`;
-        }
+        etaEl.textContent = "הזן נתוני חודשיים לפחות לחישוב";
+        return;
+      }
+      const fl = fc.monthlyFlow;
+      avgEl.textContent = `תשואה ${(fc.rate * 100).toFixed(2)}% לחודש (≈${(fc.annualRate * 100).toFixed(1)}% שנתי) · הפקדה ממוצעת ${formatNIS(fl, true)}`;
+      etaEl.textContent = fmtMonthsHe(fc.base);
+      if (scEl && remaining > 0) {
+        scEl.textContent = `תרחישים — מעט נמוך: ${fmtMonthsHe(fc.pessimistic)} · מעט גבוה: ${fmtMonthsHe(fc.optimistic)} (חישוב ריבית דריבית על בסיס ${fc.elapsed} חודשים)`;
       }
     }
 
@@ -1676,20 +2144,20 @@
           <th class="px-3 py-3.5 font-semibold sticky-col-year whitespace-nowrap">שנה</th>
           <th class="px-3 py-3.5 font-semibold sticky-col-month whitespace-nowrap">חודש</th>
           ${state.funds.map(f => `<th class="px-3 py-3.5 font-semibold whitespace-nowrap">${escHtml(f.name)}</th>`).join("")}
-          <th class="px-3 py-3.5 font-semibold bg-[#2b6cb0] whitespace-nowrap">סה"כ שינוי חודשי</th>
+          <th class="px-3 py-3.5 font-semibold bg-[#2b6cb0] whitespace-nowrap">סה"כ רווח חודשי (ללא הפקדות)</th>
         </tr>`;
       }
       const tbody = document.getElementById("byFundTableBody");
       let html = "";
       computed.forEach((row) => {
         html += `<tr class="hover:bg-slate-50">
-          <td class="px-3 py-2.5 font-semibold text-slate-700 sticky-col-year tabular-nums whitespace-nowrap">${row.year}</td>
-          <td class="px-3 py-2.5 font-semibold text-slate-700 sticky-col-month whitespace-nowrap">${escHtml(row.monthName)}</td>`;
+          <td data-label="שנה" class="px-3 py-2.5 font-semibold text-slate-700 sticky-col-year tabular-nums whitespace-nowrap">${row.year}</td>
+          <td data-label="חודש" class="px-3 py-2.5 font-semibold text-slate-700 sticky-col-month whitespace-nowrap">${escHtml(row.monthName)}</td>`;
         state.funds.forEach(f => {
           const d = row.fundDiffs[f.id];
-          html += `<td class="px-3 py-2.5 whitespace-nowrap tabular-nums ${diffClass(d)}">${formatDiffCell(d)}</td>`;
+          html += `<td data-label="${escAttr(f.name)}" class="px-3 py-2.5 whitespace-nowrap tabular-nums ${diffClass(d)}">${formatDiffCell(d)}</td>`;
         });
-        html += `<td class="px-3 py-2.5 whitespace-nowrap tabular-nums bg-slate-100 ${diffClass(row.momDiff)}">${formatDiffCell(row.momDiff)}</td></tr>`;
+        html += `<td data-label="סה״כ רווח" class="px-3 py-2.5 whitespace-nowrap tabular-nums bg-slate-100 ${diffClass(row.momDiff)}">${formatDiffCell(row.momDiff)}</td></tr>`;
       });
       tbody.innerHTML = html;
     }
@@ -1751,6 +2219,9 @@
     document.getElementById("btnUndoAction").addEventListener("click", undoLastAction);
     document.getElementById("btnRedoAction").addEventListener("click", redoLastAction);
 
+    // Check browser storage early so a blocked write is reported to the user.
+    checkStorageAvailability();
+
     // Event Listeners
     document.getElementById("tabBtnDash").addEventListener("click", () => switchTab("dash"));
     document.getElementById("tabBtnMonthly").addEventListener("click", () => switchTab("monthly"));
@@ -1809,7 +2280,7 @@
       });
       state.hideEmptyFuture = false;
       saveState();
-      recordAction(`הוספת חודש ${HEBREW_MONTHS[nextM]} ${nextY}`, beforeSnap, { offerToastUndo: true });
+      recordAction(`הוספת חודש ${HEBREW_MONTHS[nextM]} ${nextY}`, beforeSnap);
       renderAll();
       showToast(`נוסף חודש ${HEBREW_MONTHS[nextM]} ${nextY}`, { showUndo: true });
     });
@@ -1867,11 +2338,17 @@
       document.querySelectorAll(".qe-fund-input").forEach(inp => {
         newValues[inp.dataset.qeFund] = parseCommaInt(inp.value);
       });
+      const newFlows = {};
+      document.querySelectorAll(".qe-flow-input").forEach(inp => {
+        const v = parseCommaInt(inp.value);
+        if (typeof v === "number" && v !== 0) newFlows[inp.dataset.qeFlow] = v;
+      });
       const note = (document.getElementById("qeNote").value || "").trim();
       const hasAnyValue = Object.values(newValues).some(v => typeof v === "number" && !Number.isNaN(v));
 
       if (existingRow) {
         existingRow.values = { ...existingRow.values, ...newValues };
+        existingRow.flows = newFlows;
         existingRow.note = note;
         if (hasAnyValue) existingRow.locked = true;
       } else {
@@ -1880,6 +2357,7 @@
           monthIndex: m,
           monthName: HEBREW_MONTHS[m],
           values: newValues,
+          flows: newFlows,
           note,
           locked: hasAnyValue
         });
@@ -1887,7 +2365,7 @@
       }
 
       saveState();
-      recordAction(`שמירת יתרות ${HEBREW_MONTHS[m]} ${y}`, beforeSnap, { offerToastUndo: true });
+      recordAction(`שמירת יתרות ${HEBREW_MONTHS[m]} ${y}`, beforeSnap);
       renderAll();
       showToast(`היתרות ל${HEBREW_MONTHS[m]} ${y} נשמרו וננעלו בהצלחה!`, { showUndo: true });
     });
@@ -1898,7 +2376,7 @@
       const beforeSnap = cloneSnapshot();
       targetRow.locked = false;
       saveState();
-      recordAction(`פתיחת חודש ${targetRow.monthName} ${targetRow.year}`, beforeSnap, { offerToastUndo: true });
+      recordAction(`פתיחת חודש ${targetRow.monthName} ${targetRow.year}`, beforeSnap);
       renderAll();
       showToast(`החודש ${targetRow.monthName} ${targetRow.year} נפתח לעריכה`, { showUndo: true });
     });
@@ -1925,25 +2403,21 @@
       saveFunds();
       state.rows = buildDefaultRows();
       saveState();
-      state.tracks = {
-        pension_comp: { name: "", equityPct: 50 },
-        pension_gen: { name: "", equityPct: 50 },
-        savings_pol: { name: "", equityPct: 50 },
-        hishtalmut: { name: "", equityPct: 50 },
-        gemel_inv: { name: "", equityPct: 50 }
-      };
+      const emptyTracks = {};
+      DEFAULT_FUNDS.forEach(f => { emptyTracks[f.id] = { name: "", equityPct: 50 }; });
+      state.tracks = emptyTracks;
       saveTracks();
-      state.goalAmount = 3000000;
+      state.goalAmount = 1000000;
       goalInput.value = formatCommaInt(state.goalAmount);
       saveGoal();
       state.agents = DEFAULT_AGENTS.map(a => ({ ...a }));
       saveAgents();
       initQuickEntryTarget(true);
-      recordAction("איפוס נתונים לנקודת ההתחלה", beforeSnap, { offerToastUndo: true });
+      recordAction("איפוס כל הנתונים", beforeSnap);
       renderAgents();
       renderAll();
       document.getElementById("resetModal").classList.add("hidden");
-      showToast("הנתונים אופסו לנתוני הבסיס", { showUndo: true });
+      showToast("כל הנתונים אופסו למצב התחלתי ריק", { showUndo: true });
     });
 
     const goalInput = document.getElementById("goalAmountInput");
@@ -1960,7 +2434,8 @@
     const btnBackupJson = document.getElementById("btnBackupJson");
     if (btnBackupJson) btnBackupJson.addEventListener("click", () => {
       const backup = {
-        version: 2,
+        version: 3,
+        appRevision: "Rev 5.2",
         exportedAt: new Date().toISOString(),
         funds: state.funds,
         rows: state.rows,
@@ -1968,65 +2443,102 @@
         goalAmount: state.goalAmount,
         agents: state.agents
       };
+      try { localStorage.setItem(LAST_EXPORT_KEY, String(Date.now())); } catch (e) {}
+      setTimeout(updateBackupReminder, 0);
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
       a.download = "savings_backup.json";
+      a.style.display = "none";
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
-      showToast("קובץ הגיבוי (JSON) נשמר בהצלחה");
+      setTimeout(() => {
+        a.remove();
+        URL.revokeObjectURL(url);
+      }, 1500);
+      showToast("הורדת קובץ הגיבוי (JSON) התחילה — בדוק את תיקיית ההורדות");
     });
 
     const restoreInput = document.getElementById("inputRestoreJson");
+    function restoreFromObject(parsed) {
+          const { funds, rows: parsedRows, tracks, goalAmount, agents } = Core.validateBackup(parsed, {
+            defaultFunds: DEFAULT_FUNDS,
+            currentTracks: state.tracks,
+            currentGoal: state.goalAmount,
+            currentAgents: state.agents
+          });
+          const rows = parsedRows.length ? parsedRows : buildDefaultRows().map(r => {
+            const values = {};
+            funds.forEach(f => { values[f.id] = null; });
+            return { ...r, values };
+          });
+          // Persist all sections as one logical transaction. If any write fails,
+          // restore the previous stored values and leave in-memory state untouched.
+          const writes = [
+            [FUNDS_STORAGE_KEY, JSON.stringify(funds)],
+            [STORAGE_KEY, JSON.stringify(rows)],
+            [TRACKS_STORAGE_KEY, JSON.stringify(tracks)],
+            [GOAL_STORAGE_KEY, String(goalAmount)],
+            [AGENTS_STORAGE_KEY, JSON.stringify(agents)]
+          ];
+          const oldValues = writes.map(([key]) => [key, localStorage.getItem(key)]);
+          try {
+            writes.forEach(([key, value]) => {
+              localStorage.setItem(key, value);
+              if (localStorage.getItem(key) !== value) throw new Error("Storage verification failed");
+            });
+          } catch (storageError) {
+            oldValues.forEach(([key, oldValue]) => {
+              try {
+                if (oldValue === null) localStorage.removeItem(key);
+                else localStorage.setItem(key, oldValue);
+              } catch (rollbackError) {
+                console.error("Backup restore rollback failed", rollbackError);
+              }
+            });
+            throw new Error("האחסון חסום או מלא; הנתונים הקודמים נשמרו ככל האפשר");
+          }
+
+          state.funds = funds;
+          state.rows = rows;
+          state.tracks = tracks;
+          state.goalAmount = goalAmount;
+          state.agents = agents;
+          if (goalInput) goalInput.value = formatCommaInt(state.goalAmount);
+          renderAgents();
+          initQuickEntryTarget(true);
+          renderAll();
+    }
+
     const btnRestoreJson = document.getElementById("btnRestoreJson");
     if (btnRestoreJson && restoreInput) btnRestoreJson.addEventListener("click", () => restoreInput.click());
     if (restoreInput) restoreInput.addEventListener("change", (e) => {
-      const file = e.target.files[0];
+      const file = e.target.files && e.target.files[0];
       if (!file) return;
+      const finish = () => { restoreInput.value = ""; };
+      if (file.size > 10 * 1024 * 1024) {
+        showToast("קובץ הגיבוי גדול מדי (מקסימום 10MB)");
+        finish();
+        return;
+      }
       const reader = new FileReader();
+      reader.onerror = () => { showToast("לא ניתן לקרוא את קובץ הגיבוי"); finish(); };
       reader.onload = (ev) => {
         try {
           const parsed = JSON.parse(ev.target.result);
-          if (Array.isArray(parsed.funds) && parsed.funds.length > 0) {
-            state.funds = parsed.funds;
-          } else {
-            state.funds = DEFAULT_FUNDS.map(f => ({ ...f }));
-          }
-          saveFunds();
-          if (Array.isArray(parsed.rows) && parsed.rows.length > 0) {
-            state.rows = parsed.rows.map(r => {
-              const vals = { ...(r.values || {}) };
-              state.funds.forEach(f => {
-                if (!(f.id in vals)) vals[f.id] = null;
-              });
-              return normalizeRowObject({ ...r, values: vals });
-            });
-            saveState();
-          }
-          if (parsed.tracks && typeof parsed.tracks === "object") {
-            state.tracks = { ...state.tracks, ...parsed.tracks };
-            saveTracks();
-          }
-          if (typeof parsed.goalAmount === "number" && parsed.goalAmount > 0) {
-            state.goalAmount = parsed.goalAmount;
-            goalInput.value = formatCommaInt(state.goalAmount);
-            saveGoal();
-          }
-          if (Array.isArray(parsed.agents) && parsed.agents.length > 0) {
-            state.agents = parsed.agents;
-            saveAgents();
-            renderAgents();
-          }
-          initQuickEntryTarget(true);
-          renderAll();
-          showToast("הגיבוי שוחזר בהצלחה!");
+          restoreFromObject(parsed);
+          showToast("הגיבוי שוחזר ונשמר בהצלחה");
         } catch (err) {
-          showToast("שגיאה: קובץ הגיבוי אינו תקין");
+          console.error("[Investment Tracker] Backup restore failed", err);
+          showToast(err && err.message && err.message.includes("האחסון")
+            ? err.message
+            : "שגיאה: קובץ הגיבוי אינו תקין או אינו תואם. הנתונים הקיימים לא שונו.");
+        } finally {
+          finish();
         }
       };
       reader.readAsText(file);
-      restoreInput.value = "";
     });
 
     const btnExportCsv = document.getElementById("btnExportCsv");
@@ -2064,7 +2576,7 @@
         const trackName = (state.tracks[f.id] && state.tracks[f.id].name) ? state.tracks[f.id].name : "—";
         const bg = i % 2 === 1 ? "background-color:#f8fafc;" : "";
         const provCell = f.providerUrl
-          ? tag("a", `href="${escAttr(f.providerUrl)}"`, escHtml(f.provider))
+          ? tag("a", `href="${escAttr(safeUrl(f.providerUrl))}"`, escHtml(f.provider))
           : escHtml(f.provider);
         return row([
           cell(escHtml(f.name), "font-weight:bold;"),
@@ -2086,6 +2598,7 @@
           cell(r.year, "text-align:center;font-weight:bold;"),
           cell(escHtml(r.monthName), "font-weight:bold;"),
           fundCells,
+          state.funds.map(f => cell(fmtDiff(r.fundFlows ? r.fundFlows[f.id] : 0), "text-align:right;")).join(""),
           cell(fmtNum(r.total), "text-align:right;font-weight:bold;background-color:#f1f5f9;color:#1e3a5f;"),
           cell(fmtDiff(r.momDiff), `text-align:right;${diffStyle(r.momDiff)}`),
           cell(r.momPct !== null ? formatPct(r.momPct) : "", `text-align:right;${diffStyle(r.momPct)}`),
@@ -2117,7 +2630,7 @@
       ].join(" ");
 
       const summaryTable = tbl([
-        row(tag("td", 'colspan="9" class="banner"', "ניהול השקעות — סיכום תיק ופרטי סוכנים (גרסה 4.2)")),
+        row(tag("td", 'colspan="9" class="banner"', "ניהול השקעות אישי — סיכום תיק ופרטי סוכנים")),
         row([
           tag("td", 'colspan="2" class="hdr2"', 'סה"כ צבירה נוכחית'),
           cell(fmtNum(latestTotal), "font-weight:bold;"),
@@ -2142,17 +2655,18 @@
           cell(fmtNum(initSum), "text-align:right;"),
           cell(fmtNum(latestTotal), "text-align:right;"),
           cell(fmtDiff(latestTotal - initSum), `text-align:right;${diffStyle(latestTotal - initSum)}`),
-          cell("100.0%", "text-align:right;")
+          cell(latestTotal > 0 ? "100.0%" : "0.0%", "text-align:right;")
         ].join(""))
       ].join(""));
 
       const monthlyTable = tbl([
-        row(tag("td", `colspan="${state.funds.length + 7}" class="banner"`, "מעקב חודשי מלא ורווח / הפסד")),
+        row(tag("td", `colspan="${state.funds.length * 2 + 7}" class="banner"`, "מעקב חודשי מלא ורווח / הפסד")),
         row([
           thCell("שנה", "hdr"), thCell("חודש", "hdr"),
           state.funds.map(f => thCell(escHtml(f.name), "hdr")).join(""),
-          thCell('סה"כ תיק', "hdr2"), thCell("רווח/הפסד מחודש קודם", "hdr2"),
-          thCell("שינוי (%)", "hdr2"), thCell("מצטבר (₪)", "hdr2"), thCell("הערות", "hdr")
+          state.funds.map(f => thCell("הפקדה: " + escHtml(f.name), "hdr")).join(""),
+          thCell('סה"כ תיק', "hdr2"), thCell("רווח אמיתי מחודש קודם", "hdr2"),
+          thCell("תשואה (%)", "hdr2"), thCell("רווח מצטבר (₪)", "hdr2"), thCell("הערות", "hdr")
         ].join("")),
         monthlyRowsHtml
       ].join(""));
@@ -2177,17 +2691,14 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "ניהול_השקעות_v4.2.xls";
+      a.download = "ניהול_השקעות_אישי.xls";
       a.click();
       URL.revokeObjectURL(url);
       showToast("קובץ אקסל מעוצב עם כל הנתונים יוצא בהצלחה!");
     });
 
-    const AGENTS_STORAGE_KEY = "personal_savings_agents_v5";
     const DEFAULT_AGENTS = [
-      { role: "סוכן פנסיוני (פנסיה ופוליסת חיסכון)", name: "אלון בן שהם", agency: "סוכן פנסיוני", phone: "+972 58-790-8244", email: "", notes: "" },
-      { role: "סוכן קרן השתלמות הראל", name: "מיטל", agency: "מבטח סיימון", phone: "052-5993485", email: "", notes: "" },
-      { role: "סוכן ילין לפידות (גמל להשקעה)", name: "בועז", agency: "ילין לפידות", phone: "052-8223699", email: "", notes: "" }
+      { role: "סוכן פנסיוני", name: "", agency: "", phone: "", email: "", notes: "" }
     ];
 
     function loadAgents() {
@@ -2202,16 +2713,16 @@
     }
 
     function saveAgents() {
-      try {
-        localStorage.setItem(AGENTS_STORAGE_KEY, JSON.stringify(state.agents));
+      const saved = writeLocalStorage(AGENTS_STORAGE_KEY, JSON.stringify(state.agents), "פרטי הסוכנים");
+      if (saved) {
         const badge = document.getElementById("agentSavedBadge");
         if (badge) {
           badge.classList.remove("hidden");
           clearTimeout(window._agentBadgeTimer);
           window._agentBadgeTimer = setTimeout(() => badge.classList.add("hidden"), 2000);
         }
-      } catch (e) {}
-      scheduleCloudPush();
+      }
+      return saved;
     }
 
     state.agents = loadAgents();
@@ -2320,7 +2831,7 @@
           const removedName = state.agents[idx]?.name || state.agents[idx]?.role || "סוכן";
           state.agents.splice(idx, 1);
           saveAgents();
-          recordAction(`הסרת סוכן (${removedName})`, beforeSnap, { offerToastUndo: true });
+          recordAction(`הסרת סוכן (${removedName})`, beforeSnap);
           renderAgents();
           showToast(`הסוכן "${removedName}" הוסר`, { showUndo: true });
         });
@@ -2331,7 +2842,7 @@
       const beforeSnap = cloneSnapshot();
       state.agents.push({ role: "סוכן נוסף", name: "", agency: "", phone: "", email: "", notes: "" });
       saveAgents();
-      recordAction("הוספת כרטיס סוכן", beforeSnap, { offerToastUndo: true });
+      recordAction("הוספת כרטיס סוכן", beforeSnap);
       renderAgents();
       showToast("נוסף כרטיס סוכן חדש", { showUndo: true });
     });
@@ -2389,7 +2900,7 @@
       const eventLines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
-        "PRODID:-//Personal Investment Tracker//v4.2//HE",
+        "PRODID:-//Personal Investment Tracker//HE",
         "BEGIN:VEVENT",
         `UID:savings-reminder-${dateStr}-${pad(hh)}${pad(mm)}-${Date.now()}@investments.local`,
         `DTSTAMP:${dtStamp}`,
@@ -2425,6 +2936,10 @@
     // Manage Funds Modal (Add & Remove)
     let confirmDeleteFundId = null;
     const manageFundsModal = document.getElementById("manageFundsModal");
+    (function fillTypeSelect() {
+      const sel = document.getElementById("newFundType");
+      if (sel) sel.innerHTML = Object.keys(Core.FUND_TYPES).map(k => `<option value="${k}" ${k === "other" ? "selected" : ""}>${Core.FUND_TYPES[k]}</option>`).join("");
+    })();
 
     function renderManageFundsList() {
       const listEl = document.getElementById("manageFundsList");
@@ -2448,7 +2963,10 @@
         return `
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 bg-slate-50">
             <div class="space-y-1.5 flex-1">
-              <div class="text-sm font-bold text-slate-800">${escHtml(f.name)} <span class="text-xs font-normal text-slate-500">(${escHtml(f.provider || "—")})</span></div>
+              <div class="text-sm font-bold text-slate-800">${escHtml(f.name)} <span class="text-xs font-normal text-slate-500">(${escHtml(f.provider || "—")})</span>
+                <select data-modal-type="${escAttr(f.id)}" aria-label="סוג נכס" class="modal-type-select flat-input mr-2 px-2 py-0.5 text-xs font-medium">
+                  ${Object.keys(Core.FUND_TYPES).map(k => `<option value="${k}" ${k === f.type ? "selected" : ""}>${Core.FUND_TYPES[k]}</option>`).join("")}
+                </select></div>
               <div class="flex flex-wrap items-center gap-2 text-xs">
                 <label class="inline-flex items-center gap-1 text-slate-600">
                   <span>צבירה:</span>
@@ -2465,6 +2983,18 @@
             <div class="self-end sm:self-center">${actionHtml}</div>
           </div>`;
       }).join("");
+
+      listEl.querySelectorAll(".modal-type-select").forEach(sel => {
+        sel.addEventListener("change", (e) => {
+          const beforeSnap = cloneSnapshot();
+          const fund = state.funds.find(x => x.id === e.target.dataset.modalType);
+          if (!fund || !Core.FUND_TYPES[e.target.value]) return;
+          fund.type = e.target.value;
+          saveFunds();
+          recordAction("עדכון סוג נכס", beforeSnap);
+          renderAll();
+        });
+      });
 
       listEl.querySelectorAll(".modal-fee-acc-input").forEach(inp => {
         inp.addEventListener("input", (e) => {
@@ -2517,7 +3047,7 @@
           saveFunds();
           saveState();
           saveTracks();
-          recordAction(`מחיקת קופה (${removedObj ? removedObj.name : ""})`, beforeSnap, { offerToastUndo: true });
+          recordAction(`מחיקת קופה (${removedObj ? removedObj.name : ""})`, beforeSnap);
           renderManageFundsList();
           renderAll();
           showToast(`הקופה "${removedObj ? removedObj.name : ""}" נמחקה`, { showUndo: true });
@@ -2550,18 +3080,19 @@
       }
       const beforeSnap = cloneSnapshot();
       const provider = document.getElementById("newFundProvider").value.trim() || "—";
-      let url = document.getElementById("newFundUrl").value.trim();
-      if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+      let url = safeUrl(document.getElementById("newFundUrl").value);
       const feeAcc = document.getElementById("newFundFeeAcc").value.trim() || "—";
       const feeDep = document.getElementById("newFundFeeDep").value.trim() || "—";
-      const id = "fund_" + Date.now();
+      const id = "fund_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
       const color = FUND_COLORS[state.funds.length % FUND_COLORS.length];
 
-      state.funds.push({ id, name, provider, providerUrl: url, feeAcc, feeDep, initial: 0, color });
+      const typeSel = document.getElementById("newFundType");
+      const type = typeSel && Core.FUND_TYPES[typeSel.value] ? typeSel.value : "other";
+      state.funds.push({ id, name, type, provider, providerUrl: url, feeAcc, feeDep, initial: 0, color });
       state.rows.forEach(r => { r.values[id] = null; });
       saveFunds();
       saveState();
-      recordAction(`הוספת קופה (${name})`, beforeSnap, { offerToastUndo: true });
+      recordAction(`הוספת קופה (${name})`, beforeSnap);
       document.getElementById("newFundName").value = "";
       document.getElementById("newFundProvider").value = "";
       document.getElementById("newFundUrl").value = "";
@@ -2571,270 +3102,6 @@
       renderAll();
       showToast(`הקופה "${name}" נוספה בהצלחה`, { showUndo: true });
     });
-
-    // Cloud Real-Time Auto-Sync (Firebase Realtime Database REST API)
-    const DEFAULT_CLOUD_CONFIG = {
-      dbUrl: "https://savemoney-e07a5-default-rtdb.asia-southeast1.firebasedatabase.app",
-      syncKey: "artur-savemoney-2026"
-    };
-    const CLOUD_CONFIG_KEY = "personal_savings_cloud_cfg_v1";
-    const CLOUD_META_KEY = "personal_savings_cloud_meta_v1";
-    let cloudPushTimer = null;
-    let isPullingFromCloud = false;
-
-    function loadCloudConfig() {
-      try {
-        const raw = localStorage.getItem(CLOUD_CONFIG_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && parsed.disabled) {
-            return { dbUrl: "", syncKey: "" };
-          }
-          if (parsed && parsed.dbUrl && parsed.syncKey) {
-            return {
-              dbUrl: String(parsed.dbUrl).trim().replace(/\/+$/, ""),
-              syncKey: String(parsed.syncKey).trim()
-            };
-          }
-        }
-      } catch (e) {}
-      return { ...DEFAULT_CLOUD_CONFIG };
-    }
-
-    function saveCloudConfig(cfg) {
-      try { localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify(cfg)); } catch (e) {}
-    }
-
-    function hasLocalUserEdits() {
-      try {
-        return localStorage.getItem(CLOUD_META_KEY) !== null;
-      } catch (e) { return false; }
-    }
-
-    function getLocalUpdatedAt() {
-      try {
-        const raw = localStorage.getItem(CLOUD_META_KEY);
-        return raw ? Number(raw) || 0 : 0;
-      } catch (e) { return 0; }
-    }
-
-    function setLocalUpdatedAt(ts) {
-      try { localStorage.setItem(CLOUD_META_KEY, String(ts)); } catch (e) {}
-    }
-
-    function sanitizeSyncKey(key) {
-      return String(key || "").replace(/[^a-zA-Z0-9_-]/g, "_");
-    }
-
-    function getCloudEndpoint() {
-      const cfg = loadCloudConfig();
-      if (!cfg.dbUrl || !cfg.syncKey) return null;
-      return `${cfg.dbUrl}/savemoney_sync/${sanitizeSyncKey(cfg.syncKey)}.json`;
-    }
-
-    function updateCloudBadge(mode, detail = "") {
-      const dot = document.getElementById("cloudStatusDot");
-      const label = document.getElementById("cloudStatusLabel");
-      const modalText = document.getElementById("cloudLastSyncText");
-      if (!dot || !label) return;
-      if (mode === "unconfigured") {
-        dot.className = "w-2 h-2 rounded-full bg-slate-400";
-        label.textContent = "מקומי בלבד";
-        if (modalText) modalText.textContent = "סטטוס: לא מחובר לענן";
-      } else if (mode === "syncing") {
-        dot.className = "w-2 h-2 rounded-full bg-amber-400 animate-pulse";
-        label.textContent = "מסנכרן...";
-      } else if (mode === "synced") {
-        dot.className = "w-2 h-2 rounded-full bg-emerald-400";
-        label.textContent = "מסונכרן בענן";
-        if (modalText) modalText.textContent = `סטטוס: מסונכרן בענן ${detail ? `(${detail})` : ""}`;
-      } else if (mode === "error") {
-        dot.className = "w-2 h-2 rounded-full bg-red-400";
-        label.textContent = "שגיאת סנכרון";
-        if (modalText) modalText.textContent = `סטטוס: שגיאת חיבור לענן ${detail ? `(${detail})` : ""}`;
-      }
-    }
-
-    async function pushToCloud(force = false) {
-      if (isPullingFromCloud) return;
-      const endpoint = getCloudEndpoint();
-      if (!endpoint) return;
-      const now = Date.now();
-      setLocalUpdatedAt(now);
-      updateCloudBadge("syncing");
-      try {
-        const payload = {
-          updatedAt: now,
-          pinCode: getAppPinCode(),
-          funds: state.funds,
-          rows: state.rows,
-          tracks: state.tracks,
-          goalAmount: state.goalAmount,
-          agents: state.agents
-        };
-        const res = await fetch(endpoint, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const timeStr = new Date(now).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
-        updateCloudBadge("synced", timeStr);
-        if (force) showToast("הנתונים נשמרו ונשלחו לענן בהצלחה!");
-      } catch (err) {
-        updateCloudBadge("error", err.message || "");
-        if (force) showToast("שגיאה בשליחת הנתונים לענן");
-      }
-    }
-
-    function scheduleCloudPush() {
-      if (isPullingFromCloud || !getCloudEndpoint()) return;
-      setLocalUpdatedAt(Date.now());
-      clearTimeout(cloudPushTimer);
-      cloudPushTimer = setTimeout(() => { pushToCloud(); }, 900);
-    }
-
-    async function pullFromCloud(silent = true, forceOverwriteLocal = false) {
-      const endpoint = getCloudEndpoint();
-      if (!endpoint) {
-        updateCloudBadge("unconfigured");
-        return;
-      }
-      updateCloudBadge("syncing");
-      try {
-        const res = await fetch(endpoint, { cache: "no-store" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const remote = await res.json();
-        if (!remote || typeof remote !== "object" || !remote.updatedAt) {
-          if (hasLocalUserEdits()) {
-            await pushToCloud(true);
-          } else {
-            updateCloudBadge("synced", "ממתין לנתונים");
-          }
-          return;
-        }
-        const localTs = getLocalUpdatedAt();
-        if (forceOverwriteLocal || !hasLocalUserEdits() || Number(remote.updatedAt) > localTs) {
-          isPullingFromCloud = true;
-          clearTimeout(cloudPushTimer);
-          try {
-            if (remote.pinCode && /^\d{6}$/.test(String(remote.pinCode))) {
-              saveAppPinCode(String(remote.pinCode), false);
-            }
-            if (Array.isArray(remote.funds) && remote.funds.length > 0) {
-              state.funds = remote.funds;
-              localStorage.setItem(FUNDS_STORAGE_KEY, JSON.stringify(state.funds));
-            }
-            if (Array.isArray(remote.rows) && remote.rows.length > 0) {
-              state.rows = remote.rows.map(r => {
-                const vals = { ...((r && r.values && typeof r.values === "object") ? r.values : {}) };
-                state.funds.forEach(f => {
-                  if (!(f.id in vals)) vals[f.id] = null;
-                });
-                return normalizeRowObject({ ...r, values: vals });
-              });
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(state.rows));
-            }
-            if (remote.tracks && typeof remote.tracks === "object") {
-              state.tracks = remote.tracks;
-              localStorage.setItem(TRACKS_STORAGE_KEY, JSON.stringify(state.tracks));
-            }
-            if (typeof remote.goalAmount === "number" && remote.goalAmount > 0) {
-              state.goalAmount = remote.goalAmount;
-              localStorage.setItem(GOAL_STORAGE_KEY, String(state.goalAmount));
-              const gInp = document.getElementById("goalAmountInput");
-              if (gInp) gInp.value = formatCommaInt(state.goalAmount);
-            }
-            if (Array.isArray(remote.agents) && remote.agents.length > 0) {
-              state.agents = remote.agents;
-              localStorage.setItem(AGENTS_STORAGE_KEY, JSON.stringify(state.agents));
-              renderAgents();
-            }
-            setLocalUpdatedAt(Number(remote.updatedAt));
-            initQuickEntryTarget(true);
-            renderAll();
-          } finally {
-            isPullingFromCloud = false;
-          }
-          if (!silent) showToast("הנתונים עודכנו מהענן!");
-        } else if (hasLocalUserEdits() && localTs > Number(remote.updatedAt)) {
-          await pushToCloud(true);
-        } else if (!silent) {
-          showToast("הנתונים כבר מעודכנים מול הענן");
-        }
-        const timeStr = new Date(Math.max(Number(remote.updatedAt), localTs)).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
-        updateCloudBadge("synced", timeStr);
-      } catch (err) {
-        updateCloudBadge("error", err.message || "");
-        if (!silent) showToast("שגיאה בסנכרון מול הענן — בדוק את הכתובת והרשאות Firebase");
-      }
-    }
-
-    const cloudModal = document.getElementById("cloudSyncModal");
-    function openCloudSyncModal() {
-      const cfg = loadCloudConfig();
-      document.getElementById("cloudDbUrlInput").value = cfg.dbUrl || "";
-      document.getElementById("cloudSyncKeyInput").value = cfg.syncKey || "";
-      cloudModal.classList.remove("hidden");
-      if (window.lucide) lucide.createIcons();
-    }
-
-    document.getElementById("cloudStatusPill").addEventListener("click", openCloudSyncModal);
-    document.getElementById("btnCloudSyncMenu").addEventListener("click", openCloudSyncModal);
-    document.getElementById("btnCloseCloudModal").addEventListener("click", () => cloudModal.classList.add("hidden"));
-
-    document.getElementById("btnSaveCloudConfig").addEventListener("click", async () => {
-      let dbUrl = document.getElementById("cloudDbUrlInput").value.trim().replace(/\/+$/, "");
-      const syncKey = document.getElementById("cloudSyncKeyInput").value.trim();
-      if (!dbUrl || !syncKey) {
-        showToast("יש להזין כתובת Database URL וקוד סנכרון אישי");
-        return;
-      }
-      if (!/^https?:\/\//i.test(dbUrl)) dbUrl = "https://" + dbUrl;
-      saveCloudConfig({ dbUrl, syncKey });
-      cloudModal.classList.add("hidden");
-      await pushToCloud(true);
-    });
-
-    document.getElementById("btnPullCloudNow").addEventListener("click", async () => {
-      let dbUrl = document.getElementById("cloudDbUrlInput").value.trim().replace(/\/+$/, "");
-      const syncKey = document.getElementById("cloudSyncKeyInput").value.trim();
-      if (dbUrl && syncKey) {
-        if (!/^https?:\/\//i.test(dbUrl)) dbUrl = "https://" + dbUrl;
-        saveCloudConfig({ dbUrl, syncKey });
-      }
-      await pullFromCloud(false, true);
-    });
-
-    document.getElementById("btnDisconnectCloud").addEventListener("click", () => {
-      saveCloudConfig({ disabled: true, dbUrl: "", syncKey: "" });
-      document.getElementById("cloudDbUrlInput").value = "";
-      document.getElementById("cloudSyncKeyInput").value = "";
-      updateCloudBadge("unconfigured");
-      cloudModal.classList.add("hidden");
-      showToast("סנכרון הענן נותק — הנתונים נשמרים מקומית");
-    });
-
-    window.addEventListener("pageshow", () => {
-      if (getCloudEndpoint()) {
-        pullFromCloud(true);
-      }
-    });
-    window.addEventListener("focus", () => {
-      if (getCloudEndpoint()) {
-        pullFromCloud(true);
-      }
-    });
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && getCloudEndpoint()) {
-        pullFromCloud(true);
-      }
-    });
-    setInterval(() => {
-      if (!document.hidden && getCloudEndpoint()) {
-        pullFromCloud(true);
-      }
-    }, 10000);
 
     // Close modals on backdrop click or Escape key + Undo/Redo keyboard shortcuts
     document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
@@ -2890,17 +3157,188 @@
       }
     } catch (e) {}
 
-    (async function bootApp() {
-      if (getCloudEndpoint()) {
-        updateCloudBadge("syncing");
-        const label = document.getElementById("cloudStatusLabel");
-        if (label) label.textContent = "טוען נתונים מהענן...";
-        await pullFromCloud(true, false);
-      } else {
-        updateCloudBadge("unconfigured");
+
+    // ===== Auto-backup snapshots, backup reminder, cross-tab sync =====
+
+    function hasPopulatedData() {
+      return state.rows.some(r => r.values && Object.values(r.values).some(Core.isNum));
+    }
+    function readAutoBackups() {
+      try {
+        const arr = JSON.parse(localStorage.getItem(AUTO_BACKUPS_KEY) || "[]");
+        return Array.isArray(arr) ? arr.filter(x => x && x.ts && x.data) : [];
+      } catch (e) { return []; }
+    }
+    function takeAutoSnapshot() {
+      if (!hasPopulatedData()) return;
+      const d = new Date();
+      const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const list = readAutoBackups().filter(x => x.day !== day);
+      list.push({
+        ts: Date.now(), day,
+        data: JSON.parse(JSON.stringify({ funds: state.funds, rows: state.rows, tracks: state.tracks, goalAmount: state.goalAmount, agents: state.agents }))
+      });
+      list.sort((a, b) => a.ts - b.ts);
+      while (list.length > 7) list.shift();
+      writeLocalStorage(AUTO_BACKUPS_KEY, JSON.stringify(list), "גיבוי אוטומטי");
+    }
+    function scheduleAutoSnapshot() {
+      clearTimeout(autoSnapTimer);
+      autoSnapTimer = setTimeout(takeAutoSnapshot, 3000);
+    }
+
+    function updateBackupReminder() {
+      const box = document.getElementById("backupReminder");
+      if (!box) return;
+      let show = false, text = "";
+      if (hasPopulatedData()) {
+        const last = Number(localStorage.getItem(LAST_EXPORT_KEY)) || 0;
+        const snooze = Number(localStorage.getItem(SNOOZE_KEY)) || 0;
+        const age = last ? Math.floor((Date.now() - last) / DAY_MS) : null;
+        if (Date.now() >= snooze && (last === 0 || age >= BACKUP_MAX_DAYS)) {
+          show = true;
+          text = last === 0
+            ? "טרם הורד גיבוי קובץ. הנתונים נשמרים רק בדפדפן הזה — מומלץ להוריד גיבוי."
+            : `גיבוי הקובץ האחרון היה לפני ${age} ימים. מומלץ להוריד גיבוי חדש.`;
+        }
       }
-      renderAgents();
-      renderAll();
+      box.classList.toggle("hidden", !show);
+      const t = document.getElementById("backupReminderText");
+      if (t) t.textContent = text;
+    }
+    document.getElementById("btnBackupReminderNow").addEventListener("click", () => document.getElementById("btnBackupJson").click());
+    document.getElementById("btnBackupReminderSnooze").addEventListener("click", () => {
+      try { localStorage.setItem(SNOOZE_KEY, String(Date.now() + 7 * DAY_MS)); } catch (e) {}
+      updateBackupReminder();
+    });
+    setInterval(updateBackupReminder, 3600000);
+
+    const autoBackupModal = document.getElementById("autoBackupModal");
+    function renderAutoBackupList() {
+      const list = readAutoBackups().slice().reverse();
+      const el = document.getElementById("autoBackupList");
+      if (list.length === 0) { el.innerHTML = '<div class="text-sm text-slate-500">אין עדיין גיבויים אוטומטיים.</div>'; return; }
+      el.innerHTML = list.map(x => {
+        const n = (x.data.rows || []).filter(r => r.values && Object.values(r.values).some(Core.isNum)).length;
+        return `<div class="flex items-center justify-between gap-2 px-3 py-2 bg-slate-50 rounded-2xl">
+          <div class="text-sm"><span class="font-semibold">${escHtml(new Date(x.ts).toLocaleString("he-IL"))}</span>
+          <span class="text-xs text-slate-500"> · ${n} חודשים עם נתונים</span></div>
+          <button type="button" data-restore-auto="${x.ts}" class="px-3 py-1 flat-pill text-xs font-semibold bg-[#1e3a5f] text-white hover:bg-[#2b6cb0] transition">שחזר</button></div>`;
+      }).join("");
+      el.querySelectorAll("[data-restore-auto]").forEach(btn => btn.addEventListener("click", (e) => {
+        const entry = readAutoBackups().find(x => String(x.ts) === e.currentTarget.dataset.restoreAuto);
+        if (!entry) return;
+        if (!confirm("לשחזר את הגיבוי הזה? המצב הנוכחי יוחלף (אפשר לבטל עם Ctrl+Z).")) return;
+        const beforeSnap = cloneSnapshot();
+        try {
+          restoreFromObject(entry.data);
+          recordAction("שחזור מגיבוי אוטומטי", beforeSnap);
+          autoBackupModal.classList.add("hidden");
+          showToast("הגיבוי האוטומטי שוחזר", { showUndo: true });
+        } catch (err) {
+          console.error(err);
+          showToast("שחזור הגיבוי האוטומטי נכשל");
+        }
+      }));
+    }
+    document.getElementById("btnAutoBackups").addEventListener("click", () => {
+      renderAutoBackupList();
+      autoBackupModal.classList.remove("hidden");
+    });
+    document.getElementById("btnCloseAutoBackups").addEventListener("click", () => autoBackupModal.classList.add("hidden"));
+
+    // Cross-tab sync: another tab saved -> reload state here instead of overwriting it later.
+    (function setupStorageSync() {
+      const watched = new Set([STORAGE_KEY, FUNDS_STORAGE_KEY, TRACKS_STORAGE_KEY, GOAL_STORAGE_KEY, AGENTS_STORAGE_KEY]);
+      let timer = null;
+      window.addEventListener("storage", (e) => {
+        if (e.storageArea !== localStorage) return;
+        if (e.key !== null && !watched.has(e.key)) return;
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          state.funds = loadFunds();
+          state.rows = loadState();
+          state.tracks = loadTracks();
+          state.goalAmount = loadGoal();
+          state.agents = loadAgents();
+          undoStack.length = 0;
+          redoStack.length = 0;
+          updateHistoryButtons();
+          if (goalInput) goalInput.value = formatCommaInt(state.goalAmount);
+          renderAgents();
+          initQuickEntryTarget(true);
+          renderAll();
+          showToast("הנתונים עודכנו — בוצע שינוי בלשונית אחרת");
+        }, 200);
+      });
+    })();
+
+    renderAgents();
+    renderAll();
+    updateBackupReminder();
+    takeAutoSnapshot();
+  </script>
+  <script>
+    // Modal accessibility: role/aria-modal, focus trap, Esc to close, focus restore.
+    (function () {
+      var FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+      var openers = new Map();
+      function visibleFocusables(m) {
+        return Array.prototype.filter.call(m.querySelectorAll(FOCUSABLE), function (el) { return el.offsetParent !== null; });
+      }
+      function topModal() {
+        var all = document.querySelectorAll(".modal-backdrop:not(.hidden)");
+        return all.length ? all[all.length - 1] : null;
+      }
+      document.querySelectorAll(".modal-backdrop").forEach(function (m) {
+        m.setAttribute("role", "dialog");
+        m.setAttribute("aria-modal", "true");
+        var h = m.querySelector("h1,h2,h3");
+        if (h) { if (!h.id) h.id = m.id + "Title"; m.setAttribute("aria-labelledby", h.id); }
+        new MutationObserver(function () {
+          var shown = !m.classList.contains("hidden");
+          if (shown && !openers.has(m)) {
+            openers.set(m, document.activeElement);
+            setTimeout(function () {
+              if (m.contains(document.activeElement)) return;
+              var f = visibleFocusables(m);
+              if (f.length) f[0].focus();
+            }, 30);
+          } else if (!shown && openers.has(m)) {
+            var o = openers.get(m); openers.delete(m);
+            if (o && o.focus && document.contains(o)) try { o.focus(); } catch (e) {}
+          }
+        }).observe(m, { attributes: true, attributeFilter: ["class"] });
+      });
+      document.addEventListener("keydown", function (e) {
+        var m = topModal();
+        if (!m) return;
+        if (e.key === "Escape") {
+          e.preventDefault();
+          var close = m.querySelector('[id^="btnClose"],[id^="btnCancel"]');
+          if (close) close.click(); else m.classList.add("hidden");
+          return;
+        }
+        if (e.key !== "Tab") return;
+        var f = visibleFocusables(m);
+        if (!f.length) return;
+        var first = f[0], last = f[f.length - 1];
+        if (!m.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+        else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      });
+    })();
+  </script>
+  <script>
+    (function () {
+      function labelButtons() {
+        document.querySelectorAll("button:not([aria-label])").forEach(function (b) {
+          var t = b.getAttribute("title") || (b.textContent || "").trim();
+          if (t) b.setAttribute("aria-label", t);
+        });
+      }
+      labelButtons();
+      new MutationObserver(labelButtons).observe(document.body, { childList: true, subtree: true });
     })();
   </script>
 </body>
